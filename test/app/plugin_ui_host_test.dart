@@ -109,7 +109,8 @@ void main() {
       expect(toast.value, 'UI Plug · hello');
 
       final answer = plugin.invoke('ask');
-      await pumpEventQueue();
+      // FORK CHANGE: wait for the dialog (a single pumpEventQueue() is flaky on CI).
+      await _pumpUntil(() => app.pluginUi.active != null);
       final active = app.pluginUi.active;
       expect(active, isNotNull);
       expect(active!.pluginName, 'UI Plug');
