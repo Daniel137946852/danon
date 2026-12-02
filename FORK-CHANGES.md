@@ -79,6 +79,37 @@ replaced, and a way to find music again after it was moved. Nothing leaves the c
   4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
   `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
 
+## Added: What's New and the update notice
+
+The release notes of each version are shipped inside the program, and a notice appears when
+a newer Danon is published. Nothing is downloaded or installed for the person: the notice
+leads to the release page.
+
+- `lib/whatsnew/` (new): `changelog` (reads `assets/changelog.json`: summary, New / Changed /
+  Fixed, optional "action", "jump to" links; a damaged entry is skipped), `release` (reads
+  GitHub's "latest release" answer as untrusted text: the page to open must be https on
+  github.com, notes are plain text, capped), `seen_store` (`whats-new.json`: which version's
+  notes were read), `service`, `ui/whats_new_tab` (Settings tab "What's New", with a dot
+  while unread), `ui/whats_new_pill` (two small pills at the top right of the window:
+  "Update x.y.z" and "What's New" with a dot until read).
+- `assets/changelog.json` (new): the notes. The tests require an entry for the app version
+  and that it is the newest one.
+- `lib/version.dart`, `pubspec.yaml`: version 3.2.0, Danon's own numbering (its first
+  release, built on YesPlayMusic 3.1.1).
+- `lib/updater.dart`: keeps the release text and date for the notice, and refuses a release
+  page that is not on github.com. `DANON_UPDATE_API` (tests only) replaces GitHub's address
+  by a local fake server. The check itself is unchanged: one request to GitHub's "latest
+  release" shortly after launch then once a day, off when "Check for updates automatically"
+  (Settings > About) is off.
+- `lib/shell.dart`, `lib/pages/settings.dart`, `lib/main.dart`: the pills, the tab and loading.
+- `tool/release_notes.dart`, `.github/workflows/build-windows.yml`: the GitHub release text
+  is made from `assets/changelog.json` (and the build fails if the version has no entry).
+- `test/whatsnew/`, `tool/whatsnew_check.dart`: parsing, the shipped file, untrusted release
+  answers, the read mark. `test/pages/pages_smoke_test.dart`: the pill, the tab and a link.
+
+To release: add the entry to `assets/changelog.json`, raise the version in `pubspec.yaml`
+and `lib/version.dart`, push the tag `v<version>`, then press Publish on the draft release.
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
