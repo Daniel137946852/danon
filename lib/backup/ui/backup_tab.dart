@@ -50,6 +50,25 @@ String _when(int ms) {
 
 String _plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 
+// The background work lives in top-level functions on purpose: a closure given to
+// Isolate.run inside a State method can drag the whole State (and its widgets) along when
+// another closure of that method uses `this`, which fails ("object is unsendable").
+Future<List<String>> _foldersNotFound(List<String> folders) =>
+    Isolate.run(() => _filterNotFound(folders));
+
+List<String> _filterNotFound(List<String> folders) => [
+  for (final f in folders)
+    if (!Directory(f).existsSync()) f,
+];
+
+Future<BackupInfo> _inspect(String path) => Isolate.run(() => inspectBackup(path));
+
+Future<int> _sizeOf(List<String> paths) =>
+    Isolate.run(() => sizeOfDirs([for (final d in paths) Directory(d)]));
+
+Future<int> _deletePreviousIn(String support) =>
+    Isolate.run(() => deletePreviousData(support));
+
 class BackupTab extends StatefulWidget {
   const BackupTab({super.key});
 
@@ -117,9 +136,8 @@ class _BackupTabState extends State<BackupTab> {
     if (dirs.isEmpty) {
       _previousBytes = 0;
     } else {
-      final paths = [for (final d in dirs) d.path];
       unawaited(
-        Isolate.run(() => sizeOfDirs([for (final d in paths) Directory(d)])).then((b) {
+        _sizeOf([for (final d in dirs) d.path]).then((b) {
           if (mounted) setState(() => _previousBytes = b);
         }),
       );
@@ -132,9 +150,7 @@ class _BackupTabState extends State<BackupTab> {
     final folders = List<String>.of(context.appRead.musicFolders);
     try {
       final missing = await QualityService.instance.missingFiles();
-      final gone = await Isolate.run(
-        () => [for (final f in folders) if (!Directory(f).existsSync()) f],
-      );
+      final gone = await _foldersNotFound(folders);
       if (!mounted) return;
       setState(() {
         _missing = missing;
@@ -279,7 +295,7 @@ class _BackupTabState extends State<BackupTab> {
     final path = file.path;
     final BackupInfo info;
     try {
-      info = await Isolate.run(() => inspectBackup(path));
+      info = await _inspect(path);
     } on BackupException catch (e) {
       _say(e.message, bad: true);
       return;
@@ -346,7 +362,7 @@ class _BackupTabState extends State<BackupTab> {
       danger: true,
     );
     if (!ok || !mounted) return;
-    final n = await Isolate.run(() => deletePreviousData(AppState.supportDir()));
+    final n = await _deletePreviousIn(_support);
     if (!mounted) return;
     setState(_refreshRestoreState);
     _say('Deleted ${_plural(n, 'folder')} of old data.');
