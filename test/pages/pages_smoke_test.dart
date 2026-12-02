@@ -124,16 +124,13 @@ void main() {
       (w) =>
           w is Image &&
           w.image is AssetImage &&
-          (w.image as AssetImage).assetName == 'assets/icons/png/24/logo.png',
+          (w.image as AssetImage).assetName == 'assets/app_icon.png',
     );
     expect(logo, findsOneWidget);
     expect(find.ancestor(of: logo, matching: find.byType(Tap)), findsNothing);
-    expect(
-      t.getSize(
-        find.ancestor(of: logo, matching: find.byType(Container)).first,
-      ),
-      const Size(40, 40),
-    );
+    // FORK CHANGE: the Danon logo is drawn directly at 40x40 (upstream wrapped a
+    // 22x22 mark in a 40x40 container).
+    expect(t.getSize(logo), const Size(40, 40));
 
     final before = app.path;
     await t.tap(logo);
