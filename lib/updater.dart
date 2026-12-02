@@ -22,7 +22,7 @@ import 'version.dart';
 
 // FORK CHANGE: upstream uses 'qier222/YesPlayMusic'. Pointing at the original project
 // would offer its releases (without this fork's additions) as "updates".
-const _repo = 'Daniel137946852/YesPlayMusic';
+const _repo = 'Daniel137946852/danon';
 const _sparkle = bool.fromEnvironment('YPM_SPARKLE');
 
 /// Intel and Windows ARM64 use separate feeds; Apple Silicon and Windows x64
