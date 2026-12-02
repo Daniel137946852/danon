@@ -147,7 +147,7 @@ class Updater extends ChangeNotifier {
     final proxy = systemProxy();
     final http = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15)
-      ..userAgent = 'YesPlayMusic/$appVersion';
+      ..userAgent = 'Danon/$appVersion';
     if (proxy != null) http.findProxy = proxy.findProxy;
     try {
       final req = await http.getUrl(

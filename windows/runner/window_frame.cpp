@@ -39,11 +39,11 @@ BOOL CALLBACK CollectMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
 }
 
 std::filesystem::path FramePath() {
-  // Same folder as AppState.supportDir() on the Dart side.
+  // Same folder as AppState.supportDir() on the Dart side (FORK CHANGE: "Danon").
   wchar_t appdata[MAX_PATH];
   const DWORD n = GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
   if (n == 0 || n >= MAX_PATH) return {};
-  return std::filesystem::path(appdata) / L"YesPlayMusic" / L"window.json";
+  return std::filesystem::path(appdata) / L"Danon" / L"window.json";
 }
 
 LONG Round(double v) { return static_cast<LONG>(lround(v)); }

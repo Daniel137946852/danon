@@ -375,23 +375,22 @@ class AppState extends ChangeNotifier {
       ? Directory.systemTemp.createTempSync('ypm_test_').path
       : null;
 
+  // FORK CHANGE: folders are named 'Danon' (upstream: 'YesPlayMusic') so this app never
+  // shares settings, library index, plugins or cache with an installed YesPlayMusic.
   static String _cacheDir() {
     if (_testRoot case final t?) return p.join(t, 'cache');
     final env = Platform.environment;
     if (Platform.isMacOS && _home.isNotEmpty) {
-      return p.join(_home, 'Library', 'Caches', 'YesPlayMusic');
+      return p.join(_home, 'Library', 'Caches', 'Danon');
     }
     if (Platform.isWindows && (env['LOCALAPPDATA'] ?? '').isNotEmpty) {
-      return p.join(env['LOCALAPPDATA']!, 'YesPlayMusic', 'Cache');
+      return p.join(env['LOCALAPPDATA']!, 'Danon', 'Cache');
     }
     if (Platform.isLinux && _home.isNotEmpty) {
       final xdg = env['XDG_CACHE_HOME'] ?? '';
-      return p.join(
-        xdg.isNotEmpty ? xdg : p.join(_home, '.cache'),
-        'YesPlayMusic',
-      );
+      return p.join(xdg.isNotEmpty ? xdg : p.join(_home, '.cache'), 'Danon');
     }
-    return p.join(Directory.systemTemp.path, 'YesPlayMusic');
+    return p.join(Directory.systemTemp.path, 'Danon');
   }
 
   /// Local music is being scanned. While scanning, an empty library doesn't show the empty state, avoiding a flash at launch.
@@ -714,19 +713,20 @@ class AppState extends ChangeNotifier {
   /// Plugins that failed to load: directory → reason.
   Map<String, String> pluginErrors = const {};
 
-  /// App data directory: ~/Library/Application Support/YesPlayMusic on macOS.
+  /// App data directory: %APPDATA%\Danon on Windows (FORK CHANGE: upstream uses
+  /// 'YesPlayMusic'; the Windows runner's window.json path must stay in sync).
   static String supportDir() {
     if (_testRoot case final t?) return p.join(t, 'support');
     if (Platform.isMacOS) {
-      return p.join(_home, 'Library', 'Application Support', 'YesPlayMusic');
+      return p.join(_home, 'Library', 'Application Support', 'Danon');
     }
     if (Platform.isWindows) {
-      return p.join(Platform.environment['APPDATA'] ?? _home, 'YesPlayMusic');
+      return p.join(Platform.environment['APPDATA'] ?? _home, 'Danon');
     }
     final xdg = Platform.environment['XDG_DATA_HOME'] ?? '';
     return p.join(
       xdg.isNotEmpty ? xdg : p.join(_home, '.local', 'share'),
-      'YesPlayMusic',
+      'Danon',
     );
   }
 

@@ -1009,7 +1009,7 @@ class _AboutTab extends StatelessWidget {
           children: [
             Image.asset('assets/app_icon.png', width: 96, height: 96),
             const SizedBox(height: 12),
-            tx('YesPlayMusic', 24, w: w800, f: F.wide),
+            tx('Danon', 24, w: w800, f: F.wide),
             const SizedBox(height: 40),
             const SizedBox(width: 512, child: _About()),
           ],
@@ -1022,6 +1022,9 @@ class _AboutTab extends StatelessWidget {
 /// Version, update check, anonymous stats, project links and log files, in one card.
 class _About extends StatelessWidget {
   const _About();
+
+  // FORK CHANGE: credit and link to the original project this app is based on (GPL-3.0).
+  static const _upstreamPage = 'https://github.com/qier222/YesPlayMusic';
 
   // 18 between rows and dividers
   static const _gap = SizedBox(height: 18);
@@ -1099,6 +1102,19 @@ class _About extends StatelessWidget {
                 onTap: () => openExternal(Updater.repoPage),
               ),
               hint: l.aboutSourceAndFeedback,
+            ),
+            _gap,
+            _rule(),
+            _gap,
+            _line(
+              'YesPlayMusic',
+              Btn(
+                label: l.aboutOpen,
+                size: BtnSize.m,
+                kind: BtnKind.secondary,
+                onTap: () => openExternal(_upstreamPage),
+              ),
+              hint: 'Original project (GPL-3.0)',
             ),
             _gap,
             _rule(),
@@ -2156,7 +2172,7 @@ class _LocalCard extends StatelessWidget {
         UiBadge(l.sourceBuiltIn),
         if (isCurrent) UiBadge(l.sourceInUse, accented: true),
       ],
-      author: 'YesPlayMusic',
+      author: 'Danon',
       description: l.sourceLocalDesc,
       status: (
         icon: 'folder',

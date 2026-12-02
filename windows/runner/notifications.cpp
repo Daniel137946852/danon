@@ -9,7 +9,8 @@
 
 namespace {
 
-constexpr wchar_t kAppUserModelId[] = L"0xTangerine.YesPlayMusic";
+// FORK CHANGE: must match kAppUserModelId in main.cpp (upstream: "0xTangerine.YesPlayMusic").
+constexpr wchar_t kAppUserModelId[] = L"Daniel137946852.Danon";
 constexpr wchar_t kToastGroup[] = L"yesplaymusic";
 constexpr wchar_t kDefaultTag[] = L"track_change";
 

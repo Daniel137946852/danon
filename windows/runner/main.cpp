@@ -11,8 +11,11 @@
 
 namespace {
 
-constexpr wchar_t kAppUserModelId[] = L"0xTangerine.YesPlayMusic";
-constexpr wchar_t kAppDisplayName[] = L"YesPlayMusic";
+// FORK CHANGE: own identity (upstream: "0xTangerine.YesPlayMusic") so the taskbar,
+// notifications and media controls never mix with an installed YesPlayMusic.
+// Keep in sync with notifications.cpp.
+constexpr wchar_t kAppUserModelId[] = L"Daniel137946852.Danon";
+constexpr wchar_t kAppDisplayName[] = L"Danon";
 
 std::wstring ExecutableDir() {
   std::wstring path(MAX_PATH, L'\0');
@@ -88,7 +91,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // 界面按 1440 × 900 设计，最小尺寸见 FlutterWindow::MessageHandler。
   // Opens where it was last time, fitted to the monitors there are now
   // (window_frame.h); the window stays hidden until Flutter's first frame.
-  if (!window.Create(L"YesPlayMusic", InitialWindowFrame())) {
+  if (!window.Create(L"Danon", InitialWindowFrame())) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

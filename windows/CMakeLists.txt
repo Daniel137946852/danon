@@ -4,7 +4,8 @@ project(yesplaymusic LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "YesPlayMusic")
+# FORK CHANGE: upstream's executable is YesPlayMusic.exe.
+set(BINARY_NAME "Danon")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
