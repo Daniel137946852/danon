@@ -22,6 +22,7 @@ import 'pages/source_switcher.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'whatsnew/ui/whats_new_pill.dart';
 
 const _window = MethodChannel('yesplaymusic/window');
 
@@ -267,6 +268,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
             top: 0,
             height: 72,
             child: DragWindow(),
+          ),
+          // FORK CHANGE: "Update x.y.z" and "What's New", level with the caption buttons.
+          Positioned(
+            top: 3,
+            right: WindowButtons.shown ? 150 : 24,
+            child: const WhatsNewCluster(),
           ),
           const Positioned(
             left: 72,

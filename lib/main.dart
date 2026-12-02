@@ -24,6 +24,7 @@ import 'state.dart';
 import 'track_notification.dart';
 import 'updater.dart';
 import 'version.dart';
+import 'whatsnew/service.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -134,6 +135,8 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
     Analytics.instance.start(snapshot: state.analyticsSnapshot);
     // FORK CHANGE: audio quality analysis of the local library, in the background.
     QualityService.instance.attach(state).ignore();
+    // FORK CHANGE: the release notes shipped with the program, and whether they were read.
+    WhatsNewService.instance.load().ignore();
   }
 
   /// Theme colors are globals; const widgets don't rebuild on their own.
