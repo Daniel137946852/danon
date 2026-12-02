@@ -22,6 +22,8 @@ import 'package:yesplaymusic/state.dart';
 import 'package:yesplaymusic/theme.dart';
 import 'package:yesplaymusic/ui/tap.dart';
 import 'package:yesplaymusic/ui/toggle.dart';
+import 'package:yesplaymusic/version.dart';
+import 'package:yesplaymusic/whatsnew/service.dart';
 
 import '../music/local_source_test.dart' show wav;
 
@@ -155,6 +157,26 @@ void main() {
     expect(find.text('Create backup…'), findsOneWidget);
     expect(find.text('Restore from backup…'), findsOneWidget);
     expect(find.text('Find them in a folder…'), findsOneWidget);
+  });
+
+  // FORK CHANGE: the "What's New" pill at the top right, its tab and its "jump to" links.
+  testWidgets("Danon What's New: pill, tab and release notes", (t) async {
+    await t.runAsync(() => WhatsNewService.instance.load());
+    await boot(t);
+    app.open('/library/albums');
+    await _frames(t);
+    expect(find.text("What's New"), findsOneWidget);
+    await t.tap(find.text("What's New"));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Updates'), findsOneWidget);
+    expect(find.text('Version $appVersion'), findsOneWidget);
+    expect(find.text('Installed'), findsOneWidget);
+    await t.ensureVisible(find.text('Backup →'));
+    await t.tap(find.text('Backup →'));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Back up your library'), findsOneWidget);
   });
 
   testWidgets('library mini-player fits in a short Linux window', (t) async {
