@@ -26,7 +26,10 @@ import 'updater.dart';
 import 'version.dart';
 
 // GA4 data stream measurement ID (G-XXXXXXXXXX)
-const _measurementId = 'G-QY9X326Z43';
+// FORK CHANGE: upstream ships its own ID here (reports go to the original author's
+// GA4 property). This fork leaves it empty, so [_active] is always false and nothing
+// is ever sent. The Settings toggle and the rest of the code are unchanged.
+const _measurementId = '';
 
 /// Event name and parameters.
 typedef AnalyticsEvent = (String, Map<String, Object>);
