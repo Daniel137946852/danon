@@ -1,0 +1,49 @@
+[
+  {
+    "version": "3.2.0",
+    "date": "2026-12-02",
+    "summary": "The first Danon release, built on YesPlayMusic 3.1.1: it tells you what your music files really contain, and it can back up and restore your library.",
+    "new": [
+      {
+        "title": "Real audio quality analysis",
+        "text": "Every local track is measured (spectrum, lowpass cutoff, bit depth, dynamics) and gets a badge: Lossless, Hi-Res, MP3 128, Fake lossless... Click a badge for the spectrogram and the reasons.",
+        "jump": { "label": "Audio quality", "path": "/settings/quality" }
+      },
+      {
+        "title": "Audio quality Lab",
+        "text": "One place to see what your whole library really contains, with filters for authentic, lossy, and fake or re-encoded files.",
+        "jump": { "label": "Audio quality", "path": "/settings/quality" }
+      },
+      {
+        "title": "Backup, restore and moved files",
+        "text": "Back up your settings and analyses (and, if you want, your plugins and your music) in one .zip. Restore it safely after a reset or on another computer. After moving your music, find it again: its analyses follow the files.",
+        "jump": { "label": "Backup", "path": "/settings/backup" }
+      },
+      {
+        "title": "Online lyrics, if you want them",
+        "text": "Danon can look up synced lyrics on lrclib.net for local tracks that have none. It is off by default, sends only the artist, title, album and length of the track, and keeps what it finds on your computer.",
+        "jump": { "label": "Settings", "path": "/settings/general" }
+      },
+      {
+        "title": "What's New and update notices",
+        "text": "This page, a dot on the What's New button until you have read it, and a notice when a newer Danon is published. Nothing is downloaded or installed for you.",
+        "jump": { "label": "What's New", "path": "/settings/whatsNew" }
+      }
+    ],
+    "changed": [
+      {
+        "title": "Its own name and data folders",
+        "text": "Danon keeps its settings, library index and cache apart from YesPlayMusic, so the two can be installed side by side."
+      },
+      {
+        "title": "No usage statistics",
+        "text": "Nothing about how you use the app is ever sent."
+      },
+      {
+        "title": "Updates come from Danon",
+        "text": "Update checks look at Danon's own releases, not YesPlayMusic's."
+      }
+    ],
+    "fixed": []
+  }
+]

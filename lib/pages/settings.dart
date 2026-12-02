@@ -8,6 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 
 import '../analytics.dart';
+import '../backup/ui/backup_tab.dart';
 import '../l10n/l10n.dart';
 import '../log.dart';
 import '../mcp/config.dart';
@@ -18,11 +19,14 @@ import '../music/source.dart';
 import '../plugin/installer.dart';
 import '../plugin/manifest.dart';
 import '../plugin/plugin_source.dart';
+import '../quality/ui/quality_lab.dart';
 import 'shortcuts_tab.dart';
 import '../state.dart';
 import '../system.dart';
 import '../updater.dart';
 import '../version.dart';
+import '../whatsnew/service.dart';
+import '../whatsnew/ui/whats_new_tab.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'common.dart';
@@ -32,7 +36,18 @@ import 'plugin_settings.dart';
 import 'plugin_ui.dart';
 
 /// Category tabs on the Settings page.
-enum SettingsTab { general, shortcuts, plugins, mcp, about }
+// FORK CHANGE: `quality` is Danon's audio quality "Lab", `backup` its backup / restore,
+// `whatsNew` its release notes and update notice.
+enum SettingsTab {
+  general,
+  quality,
+  backup,
+  shortcuts,
+  plugins,
+  mcp,
+  whatsNew,
+  about,
+}
 
 // Changing the theme rebuilds the whole tree, so the selected category lives outside
 final _nav = ValueNotifier(SettingsTab.general);
@@ -45,6 +60,23 @@ void openSettings(AppState app, [SettingsTab tab = SettingsTab.general]) {
 
 /// Opens the "Plugins" category of Settings (used by "Add music source" in the empty library).
 void openPluginSettings(AppState app) => openSettings(app, SettingsTab.plugins);
+
+/// FORK CHANGE: a "jump to" link of the release notes: a tab of Settings (`/settings/<tab>`)
+/// or any other page of the app.
+void _jumpTo(AppState app, String path) {
+  const prefix = '/settings/';
+  if (path.startsWith(prefix)) {
+    final name = path.substring(prefix.length);
+    for (final tab in SettingsTab.values) {
+      if (tab.name == name) {
+        _nav.value = tab;
+        return;
+      }
+    }
+    return;
+  }
+  app.go(path);
+}
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -99,9 +131,12 @@ class _SettingsPageState extends State<SettingsPage> {
     final l = context.l10n;
     final nav = [
       (SettingsTab.general, 'gear', l.settingsGeneral),
+      (SettingsTab.quality, 'headphones', 'Audio quality'),
+      (SettingsTab.backup, 'database', 'Backup'),
       (SettingsTab.shortcuts, 'keyboard', l.settingsShortcuts),
       (SettingsTab.plugins, 'plugin', l.settingsPlugins),
       (SettingsTab.mcp, 'mcp', 'MCP'),
+      (SettingsTab.whatsNew, 'clock', "What's New"),
       (SettingsTab.about, 'info', l.settingsAbout),
     ];
     final currentNav = _nav.value;
@@ -164,6 +199,21 @@ class _SettingsPageState extends State<SettingsPage> {
                             Flexible(
                               child: tx(label, 15, w: w500, f: F.semi, c: fg),
                             ),
+                            // FORK CHANGE: a dot while the release notes are unread.
+                            if (tab == SettingsTab.whatsNew)
+                              ListenableBuilder(
+                                listenable: WhatsNewService.instance,
+                                builder: (_, _) => WhatsNewService.instance.unread
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(left: 8),
+                                        child: Container(
+                                          width: 7,
+                                          height: 7,
+                                          decoration: squircle(3.5, color: accent),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
                           ],
                         ),
                       );
@@ -195,6 +245,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     isWindows: widget.isWindows,
                     pickCacheDirectory: widget.pickCacheDirectory,
                   ),
+                  SettingsTab.quality => const QualityLabTab(
+                    key: ValueKey('quality'),
+                  ),
+                  SettingsTab.backup => const BackupTab(key: ValueKey('backup')),
                   SettingsTab.shortcuts => ShortcutsTab(
                     key: const ValueKey('shortcuts'),
                     supportsMediaKeys:
@@ -205,6 +259,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     key: ValueKey('plugins'),
                   ),
                   SettingsTab.mcp => const _McpTab(key: ValueKey('mcp')),
+                  SettingsTab.whatsNew => WhatsNewTab(
+                    key: const ValueKey('whatsnew'),
+                    onJump: (path) => _jumpTo(app, path),
+                  ),
                   SettingsTab.about => const _AboutTab(key: ValueKey('about')),
                 },
               ),
@@ -544,6 +602,41 @@ class _LyricsCard extends StatelessWidget {
                 value: app.miniLyric,
                 onChanged: (v) => app.update(() => app.miniLyric = v),
               ),
+            ],
+          ),
+        ),
+        // FORK CHANGE: online lyrics for local tracks, off by default.
+        Container(height: 1, color: P.line),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    tx(
+                      'Search online for missing lyrics',
+                      13,
+                      w: w600,
+                      c: P.muted,
+                    ),
+                    const SizedBox(height: 4),
+                    tx(
+                      'Asks lrclib.net for synced lyrics of local tracks that have none. '
+                      'It sends the artist, title, album and length of the track, nothing else. '
+                      'What is found stays on this computer.',
+                      12,
+                      w: w500,
+                      c: P.faint,
+                      lines: null,
+                      h: 1.4,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Toggle(value: app.onlineLyrics, onChanged: app.setOnlineLyrics),
             ],
           ),
         ),

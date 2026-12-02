@@ -11,6 +11,7 @@ import '../data.dart';
 import '../l10n/l10n.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
+import '../quality/ui/quality_badge.dart';
 import '../sort_order.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -1944,6 +1945,8 @@ class _SongRowView extends StatelessWidget {
             Expanded(
               child: tx(s.added, 13, w: w500, c: P.faint),
             ),
+            // FORK CHANGE: audio quality badge (local tracks only; others show nothing).
+            QualityBadge(track: track, slot: 108),
             // Same as the album page: a heart appears on hover, liked songs always show a red heart
             AnimatedOpacity(
               duration: fast,

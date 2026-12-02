@@ -1,0 +1,642 @@
+// Danon: backup, restore and relink of the library. Pure Dart.
+//
+// Restoring is done in two steps so the current data is never half replaced:
+//
+//  1. [stageRestore] runs while the app is open. It reads the whole archive (every name
+//     is checked first, a damaged file stops it), puts the music at the destination the
+//     person chose, and extracts the data into `restore-pending/`. Nothing of the current
+//     data is touched. When everything is in place a marker file is written.
+//  2. [applyPendingRestore] runs at the next start of the app, before anything has read
+//     or opened the data: each current item is moved into `before-restore-<date>/` and
+//     the staged one takes its place. If a move fails, the ones already done are undone.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive_io.dart';
+import 'package:path/path.dart' as p;
+
+import '../quality/store.dart';
+import 'common.dart';
+import 'manifest.dart';
+
+/// The pieces of the data folder a backup can carry, as moved in and out of place.
+const restorableItems = {
+  'prefs.json',
+  'search_history.json',
+  'quality',
+  'plugins',
+  'plugin-data',
+};
+
+const _pendingName = 'restore-pending';
+const _resultName = 'restore-result.json';
+const _beforePrefix = 'before-restore-';
+
+/// What [inspectBackup] tells the person before anything is restored.
+class BackupInfo {
+  const BackupInfo({
+    required this.manifest,
+    required this.entries,
+    required this.bytes,
+    required this.items,
+  });
+
+  final BackupManifest manifest;
+  final int entries;
+
+  /// Size of the zip.
+  final int bytes;
+
+  /// The data it carries (names of [restorableItems]).
+  final Set<String> items;
+}
+
+Archive _decode(InputStream input) {
+  try {
+    return ZipDecoder().decodeStream(input, verify: true);
+  } on Object {
+    throw const BackupException(
+      'This file is not a readable Danon backup (it may be damaged or incomplete).',
+    );
+  }
+}
+
+BackupManifest _readManifest(Archive archive) {
+  final f = archive.findFile('manifest.json');
+  if (f == null) throw const BackupException('This file is not a Danon backup.');
+  final String text;
+  try {
+    text = utf8.decode(f.readBytes() ?? const []);
+  } on Object {
+    throw const BackupException('The backup list of contents is damaged.');
+  }
+  return BackupManifest.decode(text);
+}
+
+/// The item of the data folder a `data/...` entry belongs to, or null for a name we do not
+/// restore (so a backup cannot put arbitrary files into the data folder).
+String? _itemOf(String name) {
+  if (!name.startsWith('data/')) return null;
+  final rel = name.substring(5);
+  switch (rel) {
+    case 'prefs.json':
+    case 'search_history.json':
+      return rel;
+    case 'quality/index.json':
+    case 'quality/settings.json':
+      return 'quality';
+  }
+  final parts = rel.split('/');
+  if (parts.length == 3 &&
+      parts[0] == 'quality' &&
+      parts[1] == 'spectro' &&
+      parts[2].endsWith('.bin')) {
+    return 'quality';
+  }
+  if (parts.length >= 2 && parts[0] == 'plugins') return 'plugins';
+  if (parts.length >= 2 && parts[0] == 'plugin-data') return 'plugin-data';
+  return null;
+}
+
+/// Reads what is inside a backup without restoring anything.
+BackupInfo inspectBackup(String zipPath) {
+  final InputFileStream input;
+  final int bytes;
+  try {
+    bytes = File(zipPath).lengthSync();
+    input = InputFileStream(zipPath);
+  } on FileSystemException catch (e) {
+    throw BackupException('Could not open the file: ${e.osError?.message ?? e.message}');
+  }
+  try {
+    final archive = _decode(input);
+    final manifest = _readManifest(archive);
+    final items = <String>{};
+    for (final e in archive) {
+      checkEntryName(e.name);
+      final item = e.isFile ? _itemOf(e.name) : null;
+      if (item != null) items.add(item);
+    }
+    return BackupInfo(manifest: manifest, entries: archive.length, bytes: bytes, items: items);
+  } finally {
+    input.closeSync();
+  }
+}
+
+class RestoreOptions {
+  const RestoreOptions({
+    required this.zipPath,
+    required this.supportDir,
+    this.musicDestination,
+  });
+
+  final String zipPath;
+  final String supportDir;
+
+  /// Where to put the music of a backup that carries some (a new folder is made for each
+  /// of the original music folders). Required for such a backup.
+  final String? musicDestination;
+}
+
+class RestoreResult {
+  const RestoreResult({
+    required this.musicFiles,
+    required this.musicReused,
+    required this.musicBytes,
+    required this.analyses,
+    required this.items,
+  });
+
+  /// Music, lyrics and covers now in place (including [musicReused]).
+  final int musicFiles;
+
+  /// Files that were already there with the same size and were left alone.
+  final int musicReused;
+  final int musicBytes;
+  final int analyses;
+
+  /// The data waiting for the next start.
+  final List<String> items;
+}
+
+void _deleteQuietly(String path) {
+  try {
+    final t = FileSystemEntity.typeSync(path, followLinks: false);
+    if (t == FileSystemEntityType.directory) {
+      Directory(path).deleteSync(recursive: true);
+    } else if (t != FileSystemEntityType.notFound) {
+      File(path).deleteSync();
+    }
+  } on FileSystemException {
+    // Left behind; harmless.
+  }
+}
+
+/// Writes archive entry [e] to [target] through a `.part` file.
+void _extract(ArchiveFile e, String target) {
+  final part = '$target.part';
+  try {
+    Directory(p.dirname(target)).createSync(recursive: true);
+    final out = OutputFileStream(part);
+    try {
+      e.writeContent(out);
+    } finally {
+      out.closeSync();
+    }
+    if (File(part).lengthSync() != e.size) {
+      throw FormatException('size', e.name);
+    }
+    File(part).renameSync(target);
+  } on FileSystemException catch (err) {
+    _deleteQuietly(part);
+    throw BackupException(
+      'Could not write $target: ${err.osError?.message ?? err.message}',
+    );
+  } on Object {
+    _deleteQuietly(part);
+    throw BackupException('"${e.name}" is damaged inside the backup, so nothing was restored.');
+  }
+}
+
+/// A name next to [path] that is not taken (`song (2).flac`).
+String _unique(String path) {
+  final dir = p.dirname(path);
+  final base = p.basenameWithoutExtension(path);
+  final ext = p.extension(path);
+  for (var n = 2;; n++) {
+    final c = p.join(dir, '$base ($n)$ext');
+    if (!File(c).existsSync()) return c;
+  }
+}
+
+/// Step 1 of a restore: see the library comment. Throws [BackupException] (a problem the
+/// person can act on) or [BackupCancelled]; in both cases the current data is untouched
+/// and the staging folder is removed.
+Future<RestoreResult> stageRestore(
+  RestoreOptions o, {
+  StepCallback? onStep,
+  CancelCheck? cancelled,
+}) async {
+  void report(BackupStep s) => onStep?.call(s);
+  void check() {
+    if (cancelled?.call() ?? false) throw const BackupCancelled();
+  }
+
+  final pending = p.join(o.supportDir, _pendingName);
+  final stageData = p.join(pending, 'data');
+  final InputFileStream input;
+  try {
+    input = InputFileStream(o.zipPath);
+  } on FileSystemException catch (e) {
+    throw BackupException('Could not open the file: ${e.osError?.message ?? e.message}');
+  }
+  try {
+    report(const BackupStep('Reading the backup', 0, 0));
+    final archive = _decode(input);
+    final manifest = _readManifest(archive);
+
+    final music = <ArchiveFile>[];
+    final data = <ArchiveFile>[];
+    for (final e in archive) {
+      checkEntryName(e.name);
+      if (!e.isFile) continue;
+      if (e.name.startsWith('music/')) {
+        music.add(e);
+      } else if (_itemOf(e.name) != null) {
+        data.add(e);
+      }
+    }
+    if (music.isEmpty && data.isEmpty) {
+      throw const BackupException('There is nothing to restore in this backup.');
+    }
+    final dest = o.musicDestination;
+    if (music.isNotEmpty && (dest == null || dest.trim().isEmpty)) {
+      throw const BackupException('Choose a folder for the music of this backup.');
+    }
+
+    final total = [...music, ...data].fold<int>(0, (s, e) => s + e.size);
+    var done = 0;
+
+    // The music first: it is the part that can fail for lack of space, and it changes
+    // nothing of the current data.
+    final pathMap = <String, String>{};
+    final mtimeOf = <String, int>{};
+    final newFolders = <String>[];
+    var reused = 0;
+    var musicBytes = 0;
+    if (music.isNotEmpty) {
+      final destRoot = p.normalize(p.absolute(dest!));
+      try {
+        Directory(destRoot).createSync(recursive: true);
+      } on FileSystemException catch (e) {
+        throw BackupException(
+          'Could not create the music folder: ${e.osError?.message ?? e.message}',
+        );
+      }
+      for (final f in manifest.folders) {
+        newFolders.add(p.normalize(p.join(destRoot, f.name)));
+      }
+      final byName = {for (final f in manifest.files) f.name: f};
+      for (final e in music) {
+        check();
+        report(BackupStep('Restoring music', done, total, p.basename(e.name)));
+        var target = safeJoin(destRoot, e.name.substring('music/'.length));
+        final f = File(target);
+        var reuse = false;
+        if (f.existsSync()) {
+          if (f.lengthSync() == e.size) {
+            reuse = true;
+          } else {
+            target = _unique(target);
+          }
+        }
+        if (reuse) {
+          reused++;
+        } else {
+          _extract(e, target);
+          final mf = byName[e.name];
+          final when = mf != null ? mf.mtimeMs : e.lastModTime * 1000;
+          try {
+            File(target).setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(when));
+          } on FileSystemException {
+            // The time stays "now": analyses will simply be redone for this file.
+          }
+        }
+        final mf = byName[e.name];
+        if (mf != null) {
+          pathMap[mf.path] = target;
+          mtimeOf[target] = File(target).statSync().modified.millisecondsSinceEpoch;
+        }
+        musicBytes += e.size;
+        done += e.size;
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    // The data, into the staging folder.
+    _deleteQuietly(pending);
+    Directory(stageData).createSync(recursive: true);
+    final items = <String>{};
+    for (final e in data) {
+      check();
+      report(BackupStep('Restoring your data', done, total, p.basename(e.name)));
+      _extract(e, safeJoin(stageData, e.name.substring('data/'.length)));
+      items.add(_itemOf(e.name)!);
+      done += e.size;
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    _rewritePrefs(stageData, manifest, newFolders);
+    _rewriteQuality(stageData, pathMap, mtimeOf);
+
+    File(p.join(pending, 'pending.json')).writeAsStringSync(
+      jsonEncode({
+        'format': backupFormat,
+        'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+        'source': p.basename(o.zipPath),
+        'items': items.toList()..sort(),
+      }),
+      flush: true,
+    );
+    report(BackupStep('Done', total, total));
+    return RestoreResult(
+      musicFiles: music.length,
+      musicReused: reused,
+      musicBytes: musicBytes,
+      analyses: manifest.analyses,
+      items: items.toList()..sort(),
+    );
+  } on Object {
+    _deleteQuietly(pending);
+    rethrow;
+  } finally {
+    input.closeSync();
+  }
+}
+
+/// Points the settings at the music folders' new places, and drops a custom cache folder
+/// that does not exist on this computer.
+void _rewritePrefs(String stageData, BackupManifest m, List<String> newFolders) {
+  final f = File(p.join(stageData, 'prefs.json'));
+  if (!f.existsSync()) return;
+  final Map<String, Object?> prefs;
+  try {
+    final v = jsonDecode(f.readAsStringSync());
+    if (v is! Map) throw const FormatException('not a map');
+    prefs = v.cast<String, Object?>();
+  } on FormatException {
+    throw const BackupException('The settings in the backup are damaged, so nothing was restored.');
+  }
+  if (m.withMusic && newFolders.isNotEmpty) prefs['musicFolders'] = newFolders;
+  final cache = prefs['cacheDir'];
+  if (cache is String &&
+      cache.trim().isNotEmpty &&
+      !Directory(p.dirname(cache.trim())).existsSync()) {
+    prefs.remove('cacheDir');
+  }
+  f.writeAsStringSync(jsonEncode(prefs), flush: true);
+}
+
+/// Follows the music to its new place: the analyses and spectrograms of the restored files
+/// are re-keyed to the new paths and given the new modification times, so none of them has
+/// to be done again.
+void _rewriteQuality(String stageData, Map<String, String> pathMap, Map<String, int> mtimeOf) {
+  if (pathMap.isEmpty) return;
+  final index = File(p.join(stageData, 'quality', 'index.json'));
+  if (!index.existsSync()) return;
+  final Object? j;
+  try {
+    j = jsonDecode(index.readAsStringSync());
+  } on FormatException {
+    throw const BackupException('The analyses in the backup are damaged, so nothing was restored.');
+  }
+  if (j is! Map || j['version'] != qualityIndexVersion || j['records'] is! List) return;
+  final moved = <(String, String)>[];
+  for (final r in j['records'] as List) {
+    if (r is! Map || r['p'] is! String) continue;
+    final old = r['p'] as String;
+    final fresh = pathMap[old];
+    if (fresh == null) continue;
+    r['p'] = fresh;
+    r['m'] = mtimeOf[fresh];
+    moved.add((old, fresh));
+  }
+  index.writeAsStringSync(jsonEncode(j), flush: true);
+  final dir = p.join(stageData, 'quality', 'spectro');
+  for (final (old, fresh) in moved) {
+    final from = File(p.join(dir, '${QualityStore.keyFor(old)}.bin'));
+    if (from.existsSync()) from.renameSync(p.join(dir, '${QualityStore.keyFor(fresh)}.bin'));
+  }
+}
+
+// ───────── step 2: at the next start ─────────
+
+/// What happened when a staged restore was applied.
+class RestoreOutcome {
+  const RestoreOutcome({
+    required this.ok,
+    required this.atMs,
+    this.error,
+    this.beforeDir,
+    this.items = const [],
+    this.source = '',
+  });
+
+  final bool ok;
+  final int atMs;
+  final String? error;
+
+  /// Where the data that was replaced was kept.
+  final String? beforeDir;
+  final List<String> items;
+  final String source;
+
+  Map<String, Object?> toJson() => {
+    'ok': ok,
+    'atMs': atMs,
+    if (error != null) 'error': error,
+    if (beforeDir != null) 'beforeDir': beforeDir,
+    'items': items,
+    'source': source,
+  };
+
+  static RestoreOutcome? fromJson(Object? j) {
+    if (j is! Map || j['ok'] is! bool || j['atMs'] is! num) return null;
+    return RestoreOutcome(
+      ok: j['ok'] as bool,
+      atMs: (j['atMs'] as num).toInt(),
+      error: j['error'] as String?,
+      beforeDir: j['beforeDir'] as String?,
+      items: [if (j['items'] is List) for (final x in j['items'] as List) '$x'],
+      source: j['source'] as String? ?? '',
+    );
+  }
+}
+
+/// A restore waiting for the next start.
+class PendingRestore {
+  const PendingRestore({required this.source, required this.createdAtMs, required this.items});
+  final String source;
+  final int createdAtMs;
+  final List<String> items;
+}
+
+Map<String, Object?>? _readMarker(String supportDir) {
+  try {
+    final j = jsonDecode(File(p.join(supportDir, _pendingName, 'pending.json')).readAsStringSync());
+    return j is Map ? j.cast<String, Object?>() : null;
+  } on Object {
+    return null;
+  }
+}
+
+/// The restore waiting for the next start, if there is a complete one.
+PendingRestore? readPendingRestore(String supportDir) {
+  final m = _readMarker(supportDir);
+  if (m == null || m['items'] is! List) return null;
+  return PendingRestore(
+    source: m['source'] as String? ?? '',
+    createdAtMs: (m['createdAtMs'] as num?)?.toInt() ?? 0,
+    items: [for (final x in m['items'] as List) '$x'],
+  );
+}
+
+/// Drops a staged restore.
+void cancelPendingRestore(String supportDir) =>
+    _deleteQuietly(p.join(supportDir, _pendingName));
+
+/// The outcome of the last restore that was applied (or that failed to be).
+RestoreOutcome? readLastRestore(String supportDir) {
+  try {
+    return RestoreOutcome.fromJson(
+      jsonDecode(File(p.join(supportDir, _resultName)).readAsStringSync()),
+    );
+  } on Object {
+    return null;
+  }
+}
+
+void _move(String from, String to) {
+  if (FileSystemEntity.typeSync(from, followLinks: false) == FileSystemEntityType.directory) {
+    Directory(from).renameSync(to);
+  } else {
+    File(from).renameSync(to);
+  }
+}
+
+bool _exists(String path) =>
+    FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.notFound;
+
+/// Step 2 of a restore: swaps the staged data in. Call it first thing at startup, before the
+/// data is read. Returns null when nothing was waiting. Never throws: a failure is undone,
+/// recorded in `restore-result.json`, and the app starts with its current data.
+RestoreOutcome? applyPendingRestore(
+  String supportDir, {
+  DateTime? now,
+  // Replaceable so tests can make a move fail.
+  void Function(String from, String to) move = _move,
+}) {
+  final pending = p.join(supportDir, _pendingName);
+  if (!_exists(pending)) return null;
+  final at = now ?? DateTime.now();
+
+  RestoreOutcome finish(RestoreOutcome o) {
+    _deleteQuietly(pending);
+    try {
+      File(p.join(supportDir, _resultName)).writeAsStringSync(jsonEncode(o.toJson()), flush: true);
+    } on FileSystemException {
+      // Nowhere to write: the person just gets no message.
+    }
+    return o;
+  }
+
+  RestoreOutcome failed(String why, {List<String> items = const [], String source = ''}) =>
+      finish(
+        RestoreOutcome(
+          ok: false,
+          atMs: at.millisecondsSinceEpoch,
+          error: why,
+          items: items,
+          source: source,
+        ),
+      );
+
+  final marker = _readMarker(supportDir);
+  if (marker == null || marker['items'] is! List) {
+    return failed('A restore that was not finished was discarded. Your data is unchanged.');
+  }
+  final source = marker['source'] as String? ?? '';
+  final items = [for (final x in marker['items'] as List) '$x'];
+  if (items.any((x) => !restorableItems.contains(x))) {
+    return failed('The staged restore was not valid. Your data is unchanged.', source: source);
+  }
+
+  var before = p.join(supportDir, '$_beforePrefix${stampOf(at)}');
+  for (var n = 2; _exists(before); n++) {
+    before = p.join(supportDir, '$_beforePrefix${stampOf(at)}-$n');
+  }
+  final staged = p.join(pending, 'data');
+  final done = <(String, bool)>[];
+  try {
+    Directory(before).createSync(recursive: true);
+    for (final item in items) {
+      final from = p.join(staged, item);
+      if (!_exists(from)) continue;
+      final cur = p.join(supportDir, item);
+      final had = _exists(cur);
+      if (had) move(cur, p.join(before, item));
+      done.add((item, had));
+      move(from, cur);
+    }
+  } on Object catch (e) {
+    for (final (item, had) in done.reversed) {
+      final cur = p.join(supportDir, item);
+      try {
+        _deleteQuietly(cur);
+        if (had) _move(p.join(before, item), cur);
+      } on Object {
+        // Nothing more can be done; the data stays in the before-restore folder.
+      }
+    }
+    _deleteQuietly(before);
+    return failed(
+      'The restore could not be applied ($e). Your data was put back as it was.',
+      items: items,
+      source: source,
+    );
+  }
+  var kept = true;
+  try {
+    kept = Directory(before).listSync().isNotEmpty;
+    if (!kept) Directory(before).deleteSync();
+  } on FileSystemException {
+    // Keep it.
+  }
+  return finish(
+    RestoreOutcome(
+      ok: true,
+      atMs: at.millisecondsSinceEpoch,
+      beforeDir: kept ? before : null,
+      items: items,
+      source: source,
+    ),
+  );
+}
+
+// ───────── what restores leave behind ─────────
+
+/// The `before-restore-*` folders: the data each restore replaced.
+List<Directory> previousDataDirs(String supportDir) {
+  final dir = Directory(supportDir);
+  if (!dir.existsSync()) return const [];
+  return [
+    for (final e in dir.listSync(followLinks: false))
+      if (e is Directory && p.basename(e.path).startsWith(_beforePrefix)) e,
+  ]..sort((a, b) => a.path.compareTo(b.path));
+}
+
+/// Size in bytes of everything in [dirs].
+int sizeOfDirs(Iterable<Directory> dirs) {
+  var total = 0;
+  for (final d in dirs) {
+    try {
+      for (final e in d.listSync(recursive: true, followLinks: false)) {
+        if (e is File) total += e.lengthSync();
+      }
+    } on FileSystemException {
+      // Counted as far as it could be read.
+    }
+  }
+  return total;
+}
+
+/// Deletes the data kept by earlier restores. Returns how many folders went.
+int deletePreviousData(String supportDir) {
+  var n = 0;
+  for (final d in previousDataDirs(supportDir)) {
+    _deleteQuietly(d.path);
+    if (!d.existsSync()) n++;
+  }
+  return n;
+}

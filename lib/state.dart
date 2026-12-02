@@ -4764,6 +4764,27 @@ class AppState extends ChangeNotifier {
     _savePrefs({'miniLyric': v});
   }
 
+  // FORK CHANGE: look up the synced lyrics of local tracks that have none on lrclib.net
+  // (lib/lyrics/). Off by default: it sends the artist, title, album and length of the track.
+  bool _onlineLyrics = _prefs()['onlineLyrics'] == true;
+  bool get onlineLyrics => _onlineLyrics;
+
+  void setOnlineLyrics(bool v) {
+    if (_onlineLyrics == v) return;
+    _onlineLyrics = v;
+    _savePrefs({'onlineLyrics': v});
+    // What was looked up for local tracks so far was decided with the other setting.
+    const lyricsPrefix = 'local/lyrics/';
+    _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
+    _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
+    final current = track;
+    if (current.ref?.source == 'local') {
+      _lyricsKey = null;
+      unawaited(_loadLyrics(current));
+    }
+    notifyListeners();
+  }
+
   /// Closing the window hides it and keeps the app (and playback) running.
   /// The native side learns about it through _syncWindowPrefs in shell.dart.
   /// On by default; only an explicitly saved false turns it off.

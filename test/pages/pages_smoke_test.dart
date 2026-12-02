@@ -22,6 +22,8 @@ import 'package:yesplaymusic/state.dart';
 import 'package:yesplaymusic/theme.dart';
 import 'package:yesplaymusic/ui/tap.dart';
 import 'package:yesplaymusic/ui/toggle.dart';
+import 'package:yesplaymusic/version.dart';
+import 'package:yesplaymusic/whatsnew/service.dart';
 
 import '../music/local_source_test.dart' show wav;
 
@@ -124,21 +126,89 @@ void main() {
       (w) =>
           w is Image &&
           w.image is AssetImage &&
-          (w.image as AssetImage).assetName == 'assets/icons/png/24/logo.png',
+          (w.image as AssetImage).assetName == 'assets/app_icon.png',
     );
     expect(logo, findsOneWidget);
     expect(find.ancestor(of: logo, matching: find.byType(Tap)), findsNothing);
-    expect(
-      t.getSize(
-        find.ancestor(of: logo, matching: find.byType(Container)).first,
-      ),
-      const Size(40, 40),
-    );
+    // FORK CHANGE: the Danon logo is drawn directly at 40x40 (upstream wrapped a
+    // 22x22 mark in a 40x40 container).
+    expect(t.getSize(logo), const Size(40, 40));
 
     final before = app.path;
     await t.tap(logo);
     await _frames(t);
     expect(app.path, before);
+    expect(t.takeException(), isNull);
+  });
+
+  // FORK CHANGE: Danon's own tabs of the settings page open without errors.
+  testWidgets('Danon settings tabs: audio quality and backup', (t) async {
+    await boot(t);
+    app.open('/settings');
+    await _frames(t);
+    await t.tap(find.text('Audio quality'));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Your library'), findsOneWidget);
+    await t.tap(find.text('Backup'));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Back up your library'), findsOneWidget);
+    expect(find.text('Create backup…'), findsOneWidget);
+    expect(find.text('Restore from backup…'), findsOneWidget);
+    expect(find.text('Find them in a folder…'), findsOneWidget);
+    // The check for moved files runs in a background isolate and must answer (a failure
+    // there used to leave "Not checked yet" for ever).
+    final answered = find.text('Every analysed file is where it was');
+    for (var i = 0; i < 50 && answered.evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
+    expect(answered, findsOneWidget);
+    expect(find.text('Not checked yet'), findsNothing);
+  });
+
+  // FORK CHANGE: the "What's New" pill at the top right, its tab and its "jump to" links.
+  testWidgets("Danon What's New: pill, tab and release notes", (t) async {
+    await t.runAsync(() => WhatsNewService.instance.load());
+    await boot(t);
+    app.open('/library/albums');
+    await _frames(t);
+    expect(find.text("What's New"), findsOneWidget);
+    await t.tap(find.text("What's New"));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Updates'), findsOneWidget);
+    expect(find.text('Version $appVersion'), findsOneWidget);
+    expect(find.text('Installed'), findsOneWidget);
+    await t.ensureVisible(find.text('Backup →'));
+    await t.tap(find.text('Backup →'));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Back up your library'), findsOneWidget);
+  });
+
+  // FORK CHANGE: online lyrics are off by default and the switch in Settings > General saves.
+  testWidgets('Danon online lyrics: off by default, the switch is saved', (t) async {
+    await boot(t);
+    app.open('/settings');
+    await _frames(t);
+    await t.tap(find.text(L.settingsGeneral));
+    await _frames(t);
+    final label = find.text('Search online for missing lyrics');
+    await t.ensureVisible(label);
+    await _frames(t);
+    expect(label, findsOneWidget);
+    expect(app.onlineLyrics, isFalse);
+    final row = find.ancestor(of: label, matching: find.byType(Row)).first;
+    final toggle = find.descendant(of: row, matching: find.byType(Toggle));
+    expect(toggle, findsOneWidget);
+    await t.tap(toggle);
+    await _frames(t);
+    expect(app.onlineLyrics, isTrue);
+    await t.tap(toggle);
+    await _frames(t);
+    expect(app.onlineLyrics, isFalse);
     expect(t.takeException(), isNull);
   });
 

@@ -1,0 +1,208 @@
+// Comparisons between the Dart port of the audio quality analysis (lib/quality) and the
+// reference results of Sillon's JavaScript engine (test/fixtures/quality/golden.json,
+// made by tool/quality_golden/gen_golden.mjs).
+//
+// No test framework in here: the functions return a list of mismatches, so they run
+// both from `flutter test` (golden_test.dart) and from the plain Dart VM
+// (tool/quality_golden/check.dart), which needs no C compiler.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:yesplaymusic/quality/analysis.dart';
+import 'package:yesplaymusic/quality/container.dart';
+import 'package:yesplaymusic/quality/verdict.dart';
+import 'package:yesplaymusic/quality/wav.dart';
+
+import 'demo_signals.dart';
+
+typedef Json = Map<String, Object?>;
+
+Json obj(Object? o) => (o as Map).cast<String, Object?>();
+
+Json loadGolden([String path = 'test/fixtures/quality/golden.json']) =>
+    obj(jsonDecode(File(path).readAsStringSync()));
+
+/// Tolerance for the measures. The Dart port reproduces the JavaScript engine to about
+/// 1e-12 on the demo signals; the margin only absorbs last-bit differences between
+/// the two maths libraries.
+const double dbTolerance = 1e-6;
+const double binTolerance = 1e-6;
+
+/// The reference average spectrum is stored rounded to 4 decimals.
+const double avgTolerance = 1e-3;
+
+void _near(List<String> errors, String what, num? actual, num? expected, double tol) {
+  if (actual == null || expected == null) {
+    if (actual != expected) errors.add('$what: $actual != $expected');
+    return;
+  }
+  if ((actual - expected).abs() > tol) {
+    errors.add('$what: $actual vs $expected (tolerance $tol)');
+  }
+}
+
+void _equal(List<String> errors, String what, Object? actual, Object? expected) {
+  if (actual != expected) errors.add('$what: $actual != $expected');
+}
+
+QualityAnalysis _analysisForVerdict(Json j) {
+  return QualityAnalysis(
+    version: 1,
+    sampleRate: (j['sr'] as num).toInt(),
+    nyquist: (j['sr'] as num) / 2,
+    seconds: 0,
+    frames: 0,
+    rows: 0,
+    activeFrames: 0,
+    insufficient: j['insufficient'] == true,
+    avg: Float32List(0),
+    spectro: Uint8List(0),
+    dbMin: -130,
+    dbMax: -20,
+    cutoffOk: j['cutoffOk'] == true,
+    cutoffHz: (j['cutoffHz'] as num?)?.toDouble(),
+    cliffDb: (j['cliffDb'] as num).toDouble(),
+    plateauDb: null,
+    aboveDb: null,
+    floorDb: 0,
+    bandwidthHz: (j['bandwidthHz'] as num).toDouble(),
+    peakDb: 0,
+    rmsDb: 0,
+    crestDb: 0,
+    dynamicRange: 0,
+    clipRuns: (j['clipRuns'] as num).toInt(),
+    clipPerMin: (j['clipPerMin'] as num).toDouble(),
+    monoFake: j['monoFake'] == true,
+    bits: BitDepthInfo.fromJson(obj(j['bits'])),
+  );
+}
+
+String _sortedJson(Object? m) {
+  final e = obj(m).entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  return jsonEncode(Map.fromEntries(e));
+}
+
+void _compareVerdicts(List<String> errors, String name, Json actual, Json expected) {
+  for (final k in ['key', 'label', 'short', 'level', 'cat', 'summary', 'origin', 'score', 'srcKbps']) {
+    _equal(errors, '$name.$k', actual[k], expected[k]);
+  }
+  _equal(errors, '$name.reasons', jsonEncode(actual['reasons']), jsonEncode(expected['reasons']));
+  _near(errors, '$name.confidence', actual['confidence'] as num, expected['confidence'] as num, 1e-9);
+  _equal(errors, '$name.flags', _sortedJson(actual['flags']), _sortedJson(expected['flags']));
+}
+
+/// judgeTrack against the JavaScript `judge` on a table of (info, measures) pairs.
+List<String> checkVerdicts(Json golden) {
+  final errors = <String>[];
+  final cases = (golden['verdictCases'] as List).map(obj).toList();
+  if (cases.isEmpty) errors.add('no verdict cases in the golden file');
+  for (var i = 0; i < cases.length; i++) {
+    final c = cases[i];
+    final info = TrackInfo.fromJson(obj(c['info']));
+    final a = _analysisForVerdict(obj(c['analysis']));
+    _compareVerdicts(
+      errors,
+      'case $i (${info.container} ${info.codec})',
+      judgeTrack(info, a).toJson(),
+      obj(c['verdict']),
+    );
+  }
+  return errors;
+}
+
+/// Builds the demo signal [kind], runs it through a WAV file and the analysis, and
+/// compares the result with the JavaScript engine's.
+List<String> checkDemo(Json golden, String kind, List<Float64List> synth) {
+  final d = (golden['demos'] as List).map(obj).firstWhere((x) => x['kind'] == kind);
+  final errors = <String>[];
+  final demo = makeDemo(kind, synth);
+  final wav = decodeWav(encodeWavInt(demo.ints, demo.sampleRate, demo.bits));
+  _equal(errors, 'sample rate', wav.sampleRate, d['sr']);
+  _equal(errors, 'bits', wav.bits, d['bits']);
+  final a = analyzePcm(
+    wav.channels,
+    wav.sampleRate,
+    declaredBits: wav.bits,
+    isFloat: wav.isFloat,
+  );
+  final e = obj(d['analysis']);
+  _equal(errors, 'sr', a.sampleRate, e['sr']);
+  _equal(errors, 'T', a.frames, e['T']);
+  _equal(errors, 'R', a.rows, e['R']);
+  _equal(errors, 'active', a.activeFrames, e['active']);
+  _equal(errors, 'insufficient', a.insufficient, e['insufficient']);
+  _equal(errors, 'cutoffOk', a.cutoffOk, e['cutoffOk']);
+  _equal(errors, 'clipRuns', a.clipRuns, e['clipRuns']);
+  _equal(errors, 'monoFake', a.monoFake, e['monoFake']);
+  _equal(errors, 'bits', jsonEncode(a.bits.toJson()), jsonEncode(obj(e['bits'])));
+  _near(errors, 'seconds', a.seconds, e['seconds'] as num, 1e-9);
+  _near(errors, 'peakDb', a.peakDb, e['peakDb'] as num, dbTolerance);
+  _near(errors, 'rmsDb', a.rmsDb, e['rmsDb'] as num, dbTolerance);
+  _near(errors, 'crestDb', a.crestDb, e['crestDb'] as num, dbTolerance);
+  _near(errors, 'dr', a.dynamicRange, e['dr'] as num, dbTolerance);
+  _near(errors, 'cliffDb', a.cliffDb, e['cliffDb'] as num, dbTolerance);
+  _near(errors, 'floorDb', a.floorDb, e['floorDb'] as num, dbTolerance);
+  _near(errors, 'plateauDb', a.plateauDb, e['plateauDb'] as num?, dbTolerance);
+  _near(errors, 'aboveDb', a.aboveDb, e['aboveDb'] as num?, dbTolerance);
+  _near(errors, 'cutoffHz', a.cutoffHz, e['cutoffHz'] as num?, binTolerance);
+  _near(errors, 'bandwidthHz', a.bandwidthHz, e['bandwidthHz'] as num, binTolerance);
+  final avg = (e['avg'] as List).cast<num>();
+  for (var i = 0; i < avg.length; i++) {
+    _near(errors, 'avg[$i]', a.avg[i], avg[i], avgTolerance);
+  }
+  // Coarse spectrogram (12 x 64 averaged cells): a few cells may differ by one unit
+  // because of rounding.
+  final coarse = (e['spectroCoarse'] as List).cast<num>();
+  const tg = 12;
+  const rg = 64;
+  var off = 0;
+  var off1 = 0;
+  for (var t = 0; t < tg; t++) {
+    final t0 = (t * a.frames) ~/ tg;
+    final t1 = ((t + 1) * a.frames) ~/ tg;
+    for (var r = 0; r < rg; r++) {
+      final r0 = (r * a.rows) ~/ rg;
+      final r1 = ((r + 1) * a.rows) ~/ rg;
+      var s = 0;
+      var n = 0;
+      for (var tt = t0; tt < (t1 > t0 ? t1 : t0 + 1); tt++) {
+        for (var rr = r0; rr < r1; rr++) {
+          s += a.spectro[tt * a.rows + rr];
+          n++;
+        }
+      }
+      final diff = (jsRound(s / n) - coarse[t * rg + r]).abs();
+      if (diff > 0) off++;
+      if (diff > 1) off1++;
+    }
+  }
+  if (off1 > 0 || off > 8) {
+    errors.add('coarse spectrogram: $off cells differ, $off1 by more than 1');
+  }
+  final info = TrackInfo.fromJson(obj(d['info']));
+  _compareVerdicts(errors, 'verdict', judgeTrack(info, a).toJson(), obj(d['verdict']));
+  return errors;
+}
+
+/// The headers of the files of [mediaDir] against the JavaScript `parseTrack`.
+Future<List<String>> checkContainers(Json golden, String mediaDir, String name) async {
+  final c = (golden['containers'] as List).map(obj).firstWhere((x) => x['name'] == name);
+  final errors = <String>[];
+  final info = await probeAudioFile('$mediaDir${Platform.pathSeparator}$name');
+  _equal(errors, '$name container', info.container, c['container']);
+  _equal(errors, '$name codec', info.codec, c['codec']);
+  _equal(errors, '$name lossless', info.lossless, c['lossless']);
+  _equal(errors, '$name sampleRate', info.sampleRate, c['sampleRate']);
+  _equal(errors, '$name channels', info.channels, c['channels']);
+  _equal(errors, '$name bitDepth', info.bitDepth, c['bitDepth']);
+  _equal(errors, '$name nominalKbps', info.nominalKbps, c['nominalKbps']);
+  _equal(errors, '$name vbr', info.vbr, c['vbr']);
+  _equal(errors, '$name encoder', info.encoder, c['encoder']);
+  _equal(errors, '$name lameLowpassHz', info.lameLowpassHz, c['lameLowpassHz']);
+  _equal(errors, '$name size', info.size, c['size']);
+  _near(errors, '$name duration', info.duration, c['duration'] as num?, 1e-6);
+  _near(errors, '$name bitrateKbps', info.bitrateKbps, c['bitrateKbps'] as num?, 1e-6);
+  return errors;
+}

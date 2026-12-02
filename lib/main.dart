@@ -8,20 +8,25 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:path/path.dart' as p;
 
 import 'analytics.dart';
+import 'backup/restore.dart';
 import 'binding.dart';
 import 'cover_color.dart';
 import 'global_shortcuts.dart';
 import 'l10n/l10n.dart';
 import 'log.dart';
+import 'lyrics/service.dart';
+import 'music/local/local_source.dart';
 import 'music/player.dart';
 import 'media_session.dart';
 import 'net/proxy.dart';
+import 'quality/service.dart';
 import 'shell.dart';
 import 'shortcuts.dart';
 import 'state.dart';
 import 'track_notification.dart';
 import 'updater.dart';
 import 'version.dart';
+import 'whatsnew/service.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -34,6 +39,21 @@ Future<void> main() async {
     'Danon $appVersion starting (${Platform.operatingSystem} '
         '${Platform.operatingSystemVersion}）',
   );
+  // FORK CHANGE: a backup restored in the last session takes the place of the current data
+  // now, before anything reads or opens it.
+  try {
+    final restored = applyPendingRestore(AppState.supportDir());
+    if (restored != null) {
+      AppLog.write(
+        restored.ok ? 'I' : 'W',
+        restored.ok
+            ? 'restore: applied ${restored.items.join(', ')} from ${restored.source}'
+            : 'restore: not applied: ${restored.error}',
+      );
+    }
+  } on Object catch (e) {
+    AppLog.write('W', 'restore: $e');
+  }
   // Network covers etc. also use the system proxy (HttpClient doesn't read macOS proxy settings itself).
   HttpOverrides.global = _AppHttpOverrides(systemProxy());
   AudioEngine.init();
@@ -103,6 +123,10 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
           onTimeout: () {},
         );
         await Analytics.instance.flush(timeout: const Duration(seconds: 2));
+        await QualityService.instance.flush().timeout(
+          const Duration(seconds: 3),
+          onTimeout: () {},
+        );
         return AppExitResponse.exit;
       },
     );
@@ -111,6 +135,13 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
     state.startMcpIfEnabled();
     Updater.instance.start();
     Analytics.instance.start(snapshot: state.analyticsSnapshot);
+    // FORK CHANGE: audio quality analysis of the local library, in the background.
+    QualityService.instance.attach(state).ignore();
+    // FORK CHANGE: the release notes shipped with the program, and whether they were read.
+    WhatsNewService.instance.load().ignore();
+    // FORK CHANGE: online lyrics for local tracks, only when the person turned them on.
+    OnlineLyricsService.instance.enabled = () => state.onlineLyrics;
+    LocalSource.onlineLyrics = OnlineLyricsService.instance.forEntry;
   }
 
   /// Theme colors are globals; const widgets don't rebuild on their own.

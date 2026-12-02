@@ -445,9 +445,30 @@ class LocalSource extends Source {
     );
   }
 
+  // FORK CHANGE: asked for tracks that have no lyrics of their own, when the person turned on
+  // online lyrics (see lib/lyrics/). Null in upstream's tests and when nothing is wired.
+  static Future<Lyrics?> Function(LocalEntry entry)? onlineLyrics;
+
   /// Looks for a .lrc with the same name (and a .trans.lrc translation) first, then lyrics embedded in the tags.
+  /// FORK CHANGE: then, if still none and online lyrics are on, LRCLIB.
   @override
-  Future<Lyrics> lyrics(String id) => Isolate.run(() {
+  Future<Lyrics> lyrics(String id) async {
+    final own = await _ownLyrics(id);
+    if (own.lines.isNotEmpty || parseLrc(own.lrc).isNotEmpty) return own;
+    final ask = onlineLyrics;
+    final entry = _byPath[id];
+    if (ask == null || entry == null) return own;
+    try {
+      return await ask(entry) ?? own;
+    } catch (_) {
+      return own;
+    }
+  }
+
+  // Not a closure of this object: see the note in lib/backup/ui/backup_tab.dart.
+  static Future<Lyrics> _ownLyrics(String id) => Isolate.run(() => _readOwnLyrics(id));
+
+  static Lyrics _readOwnLyrics(String id) {
     final base = p.withoutExtension(id);
     final lrc = _readSidecar(base, '.lrc');
     if (lrc != null) {
@@ -465,7 +486,7 @@ class LocalSource extends Source {
     // Embedded lyrics may be plain text (no timestamps); then treat it as having no line-by-line lyrics.
     if (parseLrc(embedded).isEmpty) return const Lyrics();
     return Lyrics(lrc: embedded);
-  });
+  }
 
   static String? _readSidecar(String base, String extension) {
     final exactPath = '$base$extension';

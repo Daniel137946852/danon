@@ -34,6 +34,113 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
   tray; sizes 16 to 256). The macOS and Linux icons are still upstream's.
 - About page: a row crediting and linking the original project.
 
+## Added: audio quality analysis
+
+Danon measures the real quality of local tracks (spectrum, lowpass cutoff, effective bit
+depth, dynamics, clipping, fake stereo) and says what each file really is: authentic
+lossless or Hi-Res, fake lossless, fake Hi-Res, fake bit depth, re-encoded, or a lossy
+file. Nothing leaves the computer.
+
+- `lib/quality/` (new): the analysis, in pure Dart, ported from the author's former app
+  (Sillon's `engine.js`): `fft`, `analysis`, `verdict`, `container` (file headers), `wav`,
+  `wav_file`, `mpv_decode` (decoding through the libmpv the app already ships, in its own
+  mpv instance), `worker` (one file, in an isolate), `store` (results in
+  `%APPDATA%\Danon\quality`, atomic writes, backup, a damaged index is set aside), `service`
+  (background queue that follows the local library), `ui/` (badge, detail dialog,
+  spectrogram, Lab page).
+- `lib/pages/album.dart`, `lib/pages/library.dart`: a quality badge on analysed local tracks
+  (nothing is shown for tracks from other sources or not analysed yet).
+- `lib/pages/settings.dart`: a new Settings tab, "Audio quality" (the Lab).
+- `lib/main.dart`: starts the service and saves its results on exit.
+- `test/quality/`, `tool/quality_golden/`: the Dart port is compared with the JavaScript
+  engine (verdict table, synthetic signals, real file headers and, with libmpv, real
+  decoded audio). `test/app/plugin_ui_host_test.dart`: one flaky upstream test now waits
+  for its dialog instead of racing the plugin runtime.
+
+## Added: backup, restore and moved files
+
+A complete backup of the library as one `.zip`, a restore that never leaves the data half
+replaced, and a way to find music again after it was moved. Nothing leaves the computer.
+
+- `lib/backup/` (new, pure Dart): `create` (the zip: settings, search history, audio quality
+  analyses and spectrograms, optionally plugins and their data, optionally the music with
+  lyrics and covers; written as `.part`, read back, then renamed), `restore` (step 1 reads
+  the whole archive, checks every name, writes the music where the person chose and stages
+  the data in `restore-pending/`, touching nothing of the current data; step 2 swaps the
+  staged data in at the next start, keeps the replaced data in `before-restore-<date>/`,
+  and undoes the moves already done if one fails), `relink` (finds moved files by name and
+  size, never guesses between equals; analyses follow the files), `jobs` (runs the long
+  work in an isolate with progress and cancel), `manifest`, `common`, `ui/backup_tab`.
+- `lib/main.dart`: applies a waiting restore first thing at startup, before the data is read.
+- `lib/pages/settings.dart`: a new Settings tab, "Backup".
+- `lib/quality/service.dart`, `lib/quality/store.dart`: analyses can be moved to a file's new
+  path (and its spectrogram renamed) or forgotten.
+- `test/backup/`, `tool/backup_check.dart`: round trips on a fake library (accents, emoji,
+  4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
+  `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
+
+## Added: What's New and the update notice
+
+The release notes of each version are shipped inside the program, and a notice appears when
+a newer Danon is published. Nothing is downloaded or installed for the person: the notice
+leads to the release page.
+
+- `lib/whatsnew/` (new): `changelog` (reads `assets/changelog.json`: summary, New / Changed /
+  Fixed, optional "action", "jump to" links; a damaged entry is skipped), `release` (reads
+  GitHub's "latest release" answer as untrusted text: the page to open must be https on
+  github.com, notes are plain text, capped), `seen_store` (`whats-new.json`: which version's
+  notes were read), `service`, `ui/whats_new_tab` (Settings tab "What's New", with a dot
+  while unread), `ui/whats_new_pill` (two small pills at the top right of the window:
+  "Update x.y.z" and "What's New" with a dot until read).
+- `assets/changelog.json` (new): the notes. The tests require an entry for the app version
+  and that it is the newest one.
+- `lib/version.dart`, `pubspec.yaml`: version 3.2.0, Danon's own numbering (its first
+  release, built on YesPlayMusic 3.1.1).
+- `lib/updater.dart`: keeps the release text and date for the notice, and refuses a release
+  page that is not on github.com. `DANON_UPDATE_API` (tests only) replaces GitHub's address
+  by a local fake server. The check itself is unchanged: one request to GitHub's "latest
+  release" shortly after launch then once a day, off when "Check for updates automatically"
+  (Settings > About) is off.
+- `lib/shell.dart`, `lib/pages/settings.dart`, `lib/main.dart`: the pills, the tab and loading.
+- `tool/release_notes.dart`, `.github/workflows/build-windows.yml`: the GitHub release text
+  is made from `assets/changelog.json` (and the build fails if the version has no entry).
+- `test/whatsnew/`, `tool/whatsnew_check.dart`: parsing, the shipped file, untrusted release
+  answers, the read mark. `test/pages/pages_smoke_test.dart`: the pill, the tab and a link.
+
+To release: add the entry to `assets/changelog.json`, raise the version in `pubspec.yaml`
+and `lib/version.dart`, get that on `main`, then either run the workflow from `main` with
+"Create a draft release" ticked or push the tag `v<version>`; finally press Publish on the
+draft release.
+
+## Added: online lyrics for local tracks (optional)
+
+Upstream reads `.lrc` files next to the tracks and timestamped lyrics in the tags. Danon adds,
+off by default, a lookup of synced lyrics on [LRCLIB](https://lrclib.net) for local tracks that
+have none (Settings > General > Lyrics > "Search online for missing lyrics").
+
+- What leaves the computer, and only when the switch is on: the artist, title, album and
+  length of the track being played (or prefetched), over https to `lrclib.net`, with the
+  User-Agent `Danon/<version>`. No cookie, no identifier. At most one request at a time, and
+  after two failures in a row nothing is asked for 5 minutes (so an offline computer does not
+  wait on a timeout for every track).
+- A lookup is made once per track: what is found is kept in `%APPDATA%\Danon\lyrics-online\`,
+  "nothing found" is believed for 14 days, a network failure is never remembered.
+- A wrong song's lyrics are worse than none: a candidate is accepted only if its title (once
+  cleaned of "(Remastered)", "- Radio Edit", "feat. X"), its artist and its length (within
+  3 s) agree with the track. Only synced lyrics are used (plain text is ignored, as upstream
+  does for lyrics in tags). Turning the switch off stops lookups and hides what was fetched.
+- `lib/lyrics/` (new, pure Dart except `service`): `lrclib` (addresses, reading answers,
+  choosing), `online_lyrics` (HTTP client, disk cache, finder), `service`.
+- `lib/music/local/local_source.dart`: `lyrics()` asks the hook `LocalSource.onlineLyrics`
+  when the track has no lyrics of its own (the original reading moved to a static helper).
+- `lib/state.dart`, `lib/pages/settings.dart`, `lib/main.dart`: the `onlineLyrics` setting
+  (in prefs.json, so backups carry it), its row, and the wiring. `DANON_LRCLIB_API` (tests
+  only) replaces `https://lrclib.net` by a local fake server.
+- `test/lyrics/`, `tool/lyrics_check.dart`: the protocol, the cache and the finder against a
+  fake LRCLIB server (errors, timeouts, huge or garbage answers, concurrency), and how the
+  local source uses the hook. `dart tool/lyrics_check.dart --real` also asks the real
+  lrclib.net about a famous song.
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
@@ -50,4 +157,9 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
 
 - `.github/workflows/build-windows.yml` (new): runs `flutter analyze` and
   `flutter test`, builds the Windows x64 release and publishes a portable zip with its
-  SHA-256 as an artifact. A `v*` tag also creates a draft release. No secrets, no signing.
+  SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
+  release" ticked, also creates a DRAFT release (the tag is created when the draft is
+  published). No secrets, no signing.
+- `README.md`: a short "Danon" section at the top says what Danon is and where to download
+  it; the rest is upstream's README, unchanged (its download table and badges describe the
+  original project).
