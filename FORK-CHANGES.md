@@ -110,6 +110,35 @@ leads to the release page.
 To release: add the entry to `assets/changelog.json`, raise the version in `pubspec.yaml`
 and `lib/version.dart`, push the tag `v<version>`, then press Publish on the draft release.
 
+## Added: online lyrics for local tracks (optional)
+
+Upstream reads `.lrc` files next to the tracks and timestamped lyrics in the tags. Danon adds,
+off by default, a lookup of synced lyrics on [LRCLIB](https://lrclib.net) for local tracks that
+have none (Settings > General > Lyrics > "Search online for missing lyrics").
+
+- What leaves the computer, and only when the switch is on: the artist, title, album and
+  length of the track being played (or prefetched), over https to `lrclib.net`, with the
+  User-Agent `Danon/<version>`. No cookie, no identifier. At most one request at a time, and
+  after two failures in a row nothing is asked for 5 minutes (so an offline computer does not
+  wait on a timeout for every track).
+- A lookup is made once per track: what is found is kept in `%APPDATA%\Danon\lyrics-online\`,
+  "nothing found" is believed for 14 days, a network failure is never remembered.
+- A wrong song's lyrics are worse than none: a candidate is accepted only if its title (once
+  cleaned of "(Remastered)", "- Radio Edit", "feat. X"), its artist and its length (within
+  3 s) agree with the track. Only synced lyrics are used (plain text is ignored, as upstream
+  does for lyrics in tags). Turning the switch off stops lookups and hides what was fetched.
+- `lib/lyrics/` (new, pure Dart except `service`): `lrclib` (addresses, reading answers,
+  choosing), `online_lyrics` (HTTP client, disk cache, finder), `service`.
+- `lib/music/local/local_source.dart`: `lyrics()` asks the hook `LocalSource.onlineLyrics`
+  when the track has no lyrics of its own (the original reading moved to a static helper).
+- `lib/state.dart`, `lib/pages/settings.dart`, `lib/main.dart`: the `onlineLyrics` setting
+  (in prefs.json, so backups carry it), its row, and the wiring. `DANON_LRCLIB_API` (tests
+  only) replaces `https://lrclib.net` by a local fake server.
+- `test/lyrics/`, `tool/lyrics_check.dart`: the protocol, the cache and the finder against a
+  fake LRCLIB server (errors, timeouts, huge or garbage answers, concurrency), and how the
+  local source uses the hook. `dart tool/lyrics_check.dart --real` also asks the real
+  lrclib.net about a famous song.
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
