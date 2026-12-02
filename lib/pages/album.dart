@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
+import '../quality/ui/quality_badge.dart';
 import '../shell.dart' show MiniPlayer;
 import '../state.dart';
 import '../theme.dart';
@@ -454,6 +455,8 @@ class _AlbumTrackRow extends StatelessWidget {
                 ],
               ),
             ),
+            // FORK CHANGE: audio quality badge (local tracks that have been analysed).
+            QualityBadge(track: track, trailing: 10),
             if (h || app.liked.contains(track.key)) ...[
               HeartSmall(
                 liked: app.liked.contains(track.key),

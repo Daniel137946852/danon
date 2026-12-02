@@ -18,6 +18,7 @@ import '../music/source.dart';
 import '../plugin/installer.dart';
 import '../plugin/manifest.dart';
 import '../plugin/plugin_source.dart';
+import '../quality/ui/quality_lab.dart';
 import 'shortcuts_tab.dart';
 import '../state.dart';
 import '../system.dart';
@@ -32,7 +33,8 @@ import 'plugin_settings.dart';
 import 'plugin_ui.dart';
 
 /// Category tabs on the Settings page.
-enum SettingsTab { general, shortcuts, plugins, mcp, about }
+// FORK CHANGE: `quality` is Danon's audio quality "Lab".
+enum SettingsTab { general, quality, shortcuts, plugins, mcp, about }
 
 // Changing the theme rebuilds the whole tree, so the selected category lives outside
 final _nav = ValueNotifier(SettingsTab.general);
@@ -99,6 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final l = context.l10n;
     final nav = [
       (SettingsTab.general, 'gear', l.settingsGeneral),
+      (SettingsTab.quality, 'headphones', 'Audio quality'),
       (SettingsTab.shortcuts, 'keyboard', l.settingsShortcuts),
       (SettingsTab.plugins, 'plugin', l.settingsPlugins),
       (SettingsTab.mcp, 'mcp', 'MCP'),
@@ -194,6 +197,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     key: const ValueKey('general'),
                     isWindows: widget.isWindows,
                     pickCacheDirectory: widget.pickCacheDirectory,
+                  ),
+                  SettingsTab.quality => const QualityLabTab(
+                    key: ValueKey('quality'),
                   ),
                   SettingsTab.shortcuts => ShortcutsTab(
                     key: const ValueKey('shortcuts'),
