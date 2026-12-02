@@ -128,7 +128,9 @@ void main() {
     final plugin = app.plugins.singleWhere((s) => s.id == 'uiplug');
 
     final answer = plugin.invoke('ask');
-    await pumpEventQueue();
+    // FORK CHANGE: wait for the dialog like the neighbouring tests do. A single
+    // pumpEventQueue() raced with the plugin runtime on a busy CI runner.
+    await _pumpUntil(() => app.pluginUi.active != null);
     expect(app.pluginUi.active, isNotNull);
     await plugin.close();
     expect(await answer, false);
