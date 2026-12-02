@@ -9,7 +9,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -390,10 +389,9 @@ class QualityService extends ChangeNotifier {
 
   /// The analysed files that are not at their path any more. Checked in the background:
   /// a disconnected network drive can make a file check slow.
-  Future<List<KnownFile>> missingFiles() {
-    final known = [for (final r in _records.values) KnownFile(r.path, r.size)];
-    return Isolate.run(() => findMissing(known));
-  }
+  Future<List<KnownFile>> missingFiles() => findMissingInBackground([
+    for (final r in _records.values) KnownFile(r.path, r.size),
+  ]);
 
   /// Moves analyses to the new places of their files (see backup/relink.dart), so nothing
   /// is measured again. Do this before the new folder is scanned. Returns how many moved.
