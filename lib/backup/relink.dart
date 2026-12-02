@@ -9,6 +9,7 @@
 // left alone (a wrong match would show the wrong verdict on a track).
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
@@ -26,6 +27,11 @@ List<KnownFile> findMissing(Iterable<KnownFile> known) => [
   for (final k in known)
     if (!File(k.path).existsSync()) k,
 ];
+
+/// [findMissing] in a background isolate (a disconnected network drive makes file checks
+/// slow). A top-level function on purpose: see the note in backup/ui/backup_tab.dart.
+Future<List<KnownFile>> findMissingInBackground(List<KnownFile> known) =>
+    Isolate.run(() => findMissing(known));
 
 class RelinkMatch {
   const RelinkMatch({
