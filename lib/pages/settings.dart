@@ -605,6 +605,41 @@ class _LyricsCard extends StatelessWidget {
             ],
           ),
         ),
+        // FORK CHANGE: online lyrics for local tracks, off by default.
+        Container(height: 1, color: P.line),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    tx(
+                      'Search online for missing lyrics',
+                      13,
+                      w: w600,
+                      c: P.muted,
+                    ),
+                    const SizedBox(height: 4),
+                    tx(
+                      'Asks lrclib.net for synced lyrics of local tracks that have none. '
+                      'It sends the artist, title, album and length of the track, nothing else. '
+                      'What is found stays on this computer.',
+                      12,
+                      w: w500,
+                      c: P.faint,
+                      lines: null,
+                      h: 1.4,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Toggle(value: app.onlineLyrics, onChanged: app.setOnlineLyrics),
+            ],
+          ),
+        ),
       ],
     );
   }
