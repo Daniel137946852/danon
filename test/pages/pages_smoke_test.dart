@@ -188,6 +188,30 @@ void main() {
     expect(find.text('Back up your library'), findsOneWidget);
   });
 
+  // FORK CHANGE: online lyrics are off by default and the switch in Settings > General saves.
+  testWidgets('Danon online lyrics: off by default, the switch is saved', (t) async {
+    await boot(t);
+    app.open('/settings');
+    await _frames(t);
+    await t.tap(find.text(L.settingsGeneral));
+    await _frames(t);
+    final label = find.text('Search online for missing lyrics');
+    await t.ensureVisible(label);
+    await _frames(t);
+    expect(label, findsOneWidget);
+    expect(app.onlineLyrics, isFalse);
+    final row = find.ancestor(of: label, matching: find.byType(Row)).first;
+    final toggle = find.descendant(of: row, matching: find.byType(Toggle));
+    expect(toggle, findsOneWidget);
+    await t.tap(toggle);
+    await _frames(t);
+    expect(app.onlineLyrics, isTrue);
+    await t.tap(toggle);
+    await _frames(t);
+    expect(app.onlineLyrics, isFalse);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('library mini-player fits in a short Linux window', (t) async {
     app.queue = [
       Track.of(const m.Track(id: 'fixture', source: 'local', name: 'Track')),
