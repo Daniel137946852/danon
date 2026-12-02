@@ -14,6 +14,8 @@ import 'cover_color.dart';
 import 'global_shortcuts.dart';
 import 'l10n/l10n.dart';
 import 'log.dart';
+import 'lyrics/service.dart';
+import 'music/local/local_source.dart';
 import 'music/player.dart';
 import 'media_session.dart';
 import 'net/proxy.dart';
@@ -137,6 +139,9 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
     QualityService.instance.attach(state).ignore();
     // FORK CHANGE: the release notes shipped with the program, and whether they were read.
     WhatsNewService.instance.load().ignore();
+    // FORK CHANGE: online lyrics for local tracks, only when the person turned them on.
+    OnlineLyricsService.instance.enabled = () => state.onlineLyrics;
+    LocalSource.onlineLyrics = OnlineLyricsService.instance.forEntry;
   }
 
   /// Theme colors are globals; const widgets don't rebuild on their own.
