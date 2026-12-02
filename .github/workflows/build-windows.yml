@@ -40,6 +40,14 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # The release text comes from assets/changelog.json (the same notes "What's New"
+      # shows). It fails when the version in pubspec.yaml has no entry there.
+      - name: Release notes from assets/changelog.json
+        run: dart tool/release_notes.dart release-notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
 
   windows:
     name: Windows x64
@@ -104,12 +112,21 @@ jobs:
         with:
           name: Danon-windows-x64
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: notes
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.windows.outputs.version }}
         run: |
-          cat > notes.md <<'EOF'
+          cp notes/release-notes.md notes.md
+          cat >> notes.md <<'EOF'
+
+          To update: download the portable zip below, close Danon, and unzip it over the
+          old one (or anywhere). Your library, settings and analyses stay in `%APPDATA%\Danon`.
+
           Danon, Windows x64, portable. Unzip anywhere and run `Danon.exe`.
 
           - The exe is not code-signed, so Windows SmartScreen may warn the first time
