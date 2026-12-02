@@ -122,7 +122,8 @@ class QualityService extends ChangeNotifier {
     final store = _store = QualityStore(_dir);
     try {
       final loaded = await store.load();
-      _records = loaded.records;
+      // A copy: the loaded map can be a const empty one.
+      _records = Map.of(loaded.records);
       if (loaded.fromBackup) {
         issue = 'The quality index could not be read; the backup was used.';
         AppLog.write('W', 'quality: index restored from backup (${loaded.setAside})');
