@@ -157,6 +157,15 @@ void main() {
     expect(find.text('Create backup…'), findsOneWidget);
     expect(find.text('Restore from backup…'), findsOneWidget);
     expect(find.text('Find them in a folder…'), findsOneWidget);
+    // The check for moved files runs in a background isolate and must answer (a failure
+    // there used to leave "Not checked yet" for ever).
+    final answered = find.text('Every analysed file is where it was');
+    for (var i = 0; i < 50 && answered.evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
+    expect(answered, findsOneWidget);
+    expect(find.text('Not checked yet'), findsNothing);
   });
 
   // FORK CHANGE: the "What's New" pill at the top right, its tab and its "jump to" links.
