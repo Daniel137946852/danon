@@ -111,15 +111,16 @@ Future<AnalysisOutcome> analyzeFile(String path, {String? mpvLibrary}) async {
     if (isPcmWav) {
       pcm = decodeWavFileSync(path);
     } else {
-      final tmp =
-          '${Directory.systemTemp.path}${Platform.pathSeparator}'
-          'danon_q_${pid}_${DateTime.now().microsecondsSinceEpoch}.wav';
+      // A folder of its own, made by the system so its name is unique: several files are
+      // analysed at the same time and a shared output file would mix their audio up.
+      final dir = Directory.systemTemp.createTempSync('danon_q_');
       try {
+        final tmp = '${dir.path}${Platform.pathSeparator}decoded.wav';
         decodeToFloatWav(path, tmp, library: mpvLibrary);
         pcm = decodeWavFileSync(tmp);
       } finally {
         try {
-          File(tmp).deleteSync();
+          dir.deleteSync(recursive: true);
         } on FileSystemException {
           // Antivirus scanners may still hold it: the temp folder gets cleaned later.
         }
@@ -132,6 +133,18 @@ Future<AnalysisOutcome> analyzeFile(String path, {String? mpvLibrary}) async {
   }
   if (pcm.length == 0) {
     throw const AnalysisException('No audio could be decoded.', decode: true);
+  }
+  // The decoded audio must be about as long as the file says: a much shorter result is a
+  // truncated or wrong decode, and a verdict on it would be wrong.
+  final declared = info.duration;
+  if (declared != null && declared > 2) {
+    final tolerance = declared * 0.1 > 1 ? declared * 0.1 : 1.0;
+    if ((pcm.seconds - declared).abs() > tolerance) {
+      throw AnalysisException(
+        'Decoded audio (${pcm.seconds.toStringAsFixed(1)} s) does not match the file (${declared.toStringAsFixed(1)} s).',
+        decode: true,
+      );
+    }
   }
 
   final channels = info.channels == 1 ? [pcm.channels[0]] : pcm.channels;

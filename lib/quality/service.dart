@@ -140,15 +140,16 @@ class QualityService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Temp WAV files left by an interrupted analysis.
+  /// Temp folders (with a decoded WAV) left by an interrupted analysis.
   void _cleanTempFiles() {
     try {
       final cutoff = DateTime.now().subtract(const Duration(minutes: 2));
       for (final f in Directory.systemTemp.listSync()) {
-        if (f is File &&
-            f.uri.pathSegments.last.startsWith('danon_q_') &&
-            f.lastModifiedSync().isBefore(cutoff)) {
-          f.deleteSync();
+        final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (f is Directory &&
+            name.startsWith('danon_q_') &&
+            f.statSync().modified.isBefore(cutoff)) {
+          f.deleteSync(recursive: true);
         }
       }
     } on Object {
