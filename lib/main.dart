@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:path/path.dart' as p;
 
 import 'analytics.dart';
+import 'backup/restore.dart';
 import 'binding.dart';
 import 'cover_color.dart';
 import 'global_shortcuts.dart';
@@ -35,6 +36,21 @@ Future<void> main() async {
     'Danon $appVersion starting (${Platform.operatingSystem} '
         '${Platform.operatingSystemVersion}）',
   );
+  // FORK CHANGE: a backup restored in the last session takes the place of the current data
+  // now, before anything reads or opens it.
+  try {
+    final restored = applyPendingRestore(AppState.supportDir());
+    if (restored != null) {
+      AppLog.write(
+        restored.ok ? 'I' : 'W',
+        restored.ok
+            ? 'restore: applied ${restored.items.join(', ')} from ${restored.source}'
+            : 'restore: not applied: ${restored.error}',
+      );
+    }
+  } on Object catch (e) {
+    AppLog.write('W', 'restore: $e');
+  }
   // Network covers etc. also use the system proxy (HttpClient doesn't read macOS proxy settings itself).
   HttpOverrides.global = _AppHttpOverrides(systemProxy());
   AudioEngine.init();
