@@ -108,7 +108,9 @@ leads to the release page.
   answers, the read mark. `test/pages/pages_smoke_test.dart`: the pill, the tab and a link.
 
 To release: add the entry to `assets/changelog.json`, raise the version in `pubspec.yaml`
-and `lib/version.dart`, push the tag `v<version>`, then press Publish on the draft release.
+and `lib/version.dart`, get that on `main`, then either run the workflow from `main` with
+"Create a draft release" ticked or push the tag `v<version>`; finally press Publish on the
+draft release.
 
 ## Added: online lyrics for local tracks (optional)
 
@@ -155,4 +157,9 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
 
 - `.github/workflows/build-windows.yml` (new): runs `flutter analyze` and
   `flutter test`, builds the Windows x64 release and publishes a portable zip with its
-  SHA-256 as an artifact. A `v*` tag also creates a draft release. No secrets, no signing.
+  SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
+  release" ticked, also creates a DRAFT release (the tag is created when the draft is
+  published). No secrets, no signing.
+- `README.md`: a short "Danon" section at the top says what Danon is and where to download
+  it; the rest is upstream's README, unchanged (its download table and badges describe the
+  original project).
