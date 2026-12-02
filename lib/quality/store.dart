@@ -310,6 +310,20 @@ class QualityStore {
     }
   }
 
+  /// Gives the spectrogram of [from] to [to] (the file moved: see backup/relink.dart).
+  Future<void> moveSpectro(String from, String to) async {
+    try {
+      final src = _spectroFile(from);
+      if (!await src.exists()) return;
+      await _spectroDir.create(recursive: true);
+      final dst = _spectroFile(to);
+      if (await dst.exists()) await dst.delete();
+      await src.rename(dst.path);
+    } on FileSystemException {
+      // The analysis moves anyway; the detail view will just lack its picture.
+    }
+  }
+
   Future<void> deleteSpectro(String path) async {
     try {
       final f = _spectroFile(path);

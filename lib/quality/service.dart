@@ -9,10 +9,12 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../backup/relink.dart';
 import '../log.dart';
 import '../music/local/local_source.dart';
 import '../state.dart';
@@ -381,6 +383,62 @@ class QualityService extends ChangeNotifier {
   void retryFailed() {
     _enqueueMissing(retryFailed: true);
     notifyListeners();
+  }
+
+  /// How many files have an analysis (or a recorded failure).
+  int get recordCount => _records.length;
+
+  /// The analysed files that are not at their path any more. Checked in the background:
+  /// a disconnected network drive can make a file check slow.
+  Future<List<KnownFile>> missingFiles() {
+    final known = [for (final r in _records.values) KnownFile(r.path, r.size)];
+    return Isolate.run(() => findMissing(known));
+  }
+
+  /// Moves analyses to the new places of their files (see backup/relink.dart), so nothing
+  /// is measured again. Do this before the new folder is scanned. Returns how many moved.
+  Future<int> relink(List<RelinkMatch> matches) async {
+    var moved = 0;
+    for (final m in matches) {
+      final rec = _records.remove(m.oldPath);
+      if (rec == null) continue;
+      if (_queued.remove(m.oldPath)) _queue.remove(m.oldPath);
+      if (_records.containsKey(m.newPath)) {
+        // Already analysed at its new place: that one stays.
+        await _store?.deleteSpectro(m.oldPath);
+        continue;
+      }
+      _records[m.newPath] = QualityRecord(
+        path: m.newPath,
+        size: rec.size,
+        modifiedMs: m.mtimeMs,
+        status: rec.status,
+        info: rec.info,
+        analysis: rec.analysis,
+        error: rec.error,
+        decodeError: rec.decodeError,
+        analyzedAtMs: rec.analyzedAtMs,
+      );
+      await _store?.moveSpectro(m.oldPath, m.newPath);
+      moved++;
+    }
+    await flush();
+    notifyListeners();
+    return moved;
+  }
+
+  /// Drops the analyses of files that are gone for good.
+  Future<int> forget(Iterable<String> paths) async {
+    var n = 0;
+    for (final path in paths) {
+      if (_records.remove(path) != null) {
+        n++;
+        await _store?.deleteSpectro(path);
+      }
+    }
+    await flush();
+    notifyListeners();
+    return n;
   }
 
   /// Analyses the whole library again.
