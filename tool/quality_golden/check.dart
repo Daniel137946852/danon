@@ -9,6 +9,7 @@ import 'dart:io';
 
 import '../../test/quality/demo_signals.dart';
 import '../../test/quality/golden_checks.dart';
+import '../../test/quality/store_checks.dart';
 
 Future<void> main(List<String> args) async {
   final golden = loadGolden();
@@ -27,6 +28,9 @@ Future<void> main(List<String> args) async {
   }
 
   var sw = Stopwatch()..start();
+  report('results store', await checkStore(), sw);
+
+  sw = Stopwatch()..start();
   report('verdict table', checkVerdicts(golden), sw);
 
   sw = Stopwatch()..start();
