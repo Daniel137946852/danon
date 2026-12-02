@@ -29,6 +29,9 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
   `%LOCALAPPDATA%\Danon\Cache`; same on macOS and Linux), so Danon never shares
   settings, library index, plugins or cache with an installed YesPlayMusic.
   `windows/runner/window_frame.cpp` and `AppState.supportDir()` must stay in sync.
+- Application icon is the Danon logo: `assets/app_icon.png` (About page, notification
+  icon) and `windows/runner/resources/app_icon.ico` (executable, window, taskbar and
+  tray; sizes 16 to 256). The macOS and Linux icons are still upstream's.
 - About page: a row crediting and linking the original project.
 
 ## Left as upstream on purpose
