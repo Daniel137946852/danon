@@ -20,6 +20,11 @@
         "jump": { "label": "Backup", "path": "/settings/backup" }
       },
       {
+        "title": "Online lyrics, if you want them",
+        "text": "Danon can look up synced lyrics on lrclib.net for local tracks that have none. It is off by default, sends only the artist, title, album and length of the track, and keeps what it finds on your computer.",
+        "jump": { "label": "Settings", "path": "/settings/general" }
+      },
+      {
         "title": "What's New and update notices",
         "text": "This page, a dot on the What's New button until you have read it, and a notice when a newer Danon is published. Nothing is downloaded or installed for you.",
         "jump": { "label": "What's New", "path": "/settings/whatsNew" }
