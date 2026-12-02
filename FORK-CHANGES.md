@@ -57,6 +57,28 @@ file. Nothing leaves the computer.
   decoded audio). `test/app/plugin_ui_host_test.dart`: one flaky upstream test now waits
   for its dialog instead of racing the plugin runtime.
 
+## Added: backup, restore and moved files
+
+A complete backup of the library as one `.zip`, a restore that never leaves the data half
+replaced, and a way to find music again after it was moved. Nothing leaves the computer.
+
+- `lib/backup/` (new, pure Dart): `create` (the zip: settings, search history, audio quality
+  analyses and spectrograms, optionally plugins and their data, optionally the music with
+  lyrics and covers; written as `.part`, read back, then renamed), `restore` (step 1 reads
+  the whole archive, checks every name, writes the music where the person chose and stages
+  the data in `restore-pending/`, touching nothing of the current data; step 2 swaps the
+  staged data in at the next start, keeps the replaced data in `before-restore-<date>/`,
+  and undoes the moves already done if one fails), `relink` (finds moved files by name and
+  size, never guesses between equals; analyses follow the files), `jobs` (runs the long
+  work in an isolate with progress and cancel), `manifest`, `common`, `ui/backup_tab`.
+- `lib/main.dart`: applies a waiting restore first thing at startup, before the data is read.
+- `lib/pages/settings.dart`: a new Settings tab, "Backup".
+- `lib/quality/service.dart`, `lib/quality/store.dart`: analyses can be moved to a file's new
+  path (and its spectrogram renamed) or forgotten.
+- `test/backup/`, `tool/backup_check.dart`: round trips on a fake library (accents, emoji,
+  4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
+  `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
