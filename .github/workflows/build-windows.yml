@@ -2,6 +2,9 @@
 #
 # - Manual run (Actions > Build Windows > Run workflow): builds Danon.exe and uploads
 #   a portable zip plus its SHA-256 as a downloadable artifact.
+# - Manual run from main with "Create a draft release" ticked: same build, then a DRAFT
+#   release "v<version>" is created (the tag only comes into being when you press Publish
+#   on GitHub, pointing at the commit that was built). No git, no token, no tag to push.
 # - Pushing a tag v* (it must match the version in pubspec.yaml): same build, then a
 #   DRAFT release is created. Nothing is published until you press Publish on GitHub.
 #
@@ -10,6 +13,11 @@ name: Build Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Create a draft release (only from main)"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -102,7 +110,9 @@ jobs:
 
   release:
     name: Draft release
-    if: github.ref_type == 'tag'
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.event_name == 'workflow_dispatch' && inputs.release && github.ref_name == 'main')
     needs: [checks, windows]
     runs-on: ubuntu-24.04
     permissions:
@@ -133,8 +143,14 @@ jobs:
             ("More info", then "Run anyway"). Compare your download with the `.sha256` file.
           - Danon keeps its data in `%APPDATA%\Danon` and `%LOCALAPPDATA%\Danon\Cache`,
             separate from YesPlayMusic.
-          - Danon is a modified version of YesPlayMusic (GPL-3.0). See `FORK-CHANGES.md`
-            in the source for what is different.
+          - Danon is a modified version of YesPlayMusic (GPL-3.0). Its source code is in the
+            "Source code" archives below, and `FORK-CHANGES.md` in it lists what is different.
           EOF
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --draft --verify-tag --title "Danon $VERSION" --notes-file notes.md
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "Danon $VERSION" --notes-file notes.md
+          else
+            # Started by hand from main: the tag v<version> is created on Publish, at this commit.
+            gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" \
+              --draft --target "$GITHUB_SHA" --title "Danon $VERSION" --notes-file notes.md
+          fi
