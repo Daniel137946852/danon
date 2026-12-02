@@ -34,6 +34,29 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
   tray; sizes 16 to 256). The macOS and Linux icons are still upstream's.
 - About page: a row crediting and linking the original project.
 
+## Added: audio quality analysis
+
+Danon measures the real quality of local tracks (spectrum, lowpass cutoff, effective bit
+depth, dynamics, clipping, fake stereo) and says what each file really is: authentic
+lossless or Hi-Res, fake lossless, fake Hi-Res, fake bit depth, re-encoded, or a lossy
+file. Nothing leaves the computer.
+
+- `lib/quality/` (new): the analysis, in pure Dart, ported from the author's former app
+  (Sillon's `engine.js`): `fft`, `analysis`, `verdict`, `container` (file headers), `wav`,
+  `wav_file`, `mpv_decode` (decoding through the libmpv the app already ships, in its own
+  mpv instance), `worker` (one file, in an isolate), `store` (results in
+  `%APPDATA%\Danon\quality`, atomic writes, backup, a damaged index is set aside), `service`
+  (background queue that follows the local library), `ui/` (badge, detail dialog,
+  spectrogram, Lab page).
+- `lib/pages/album.dart`, `lib/pages/library.dart`: a quality badge on analysed local tracks
+  (nothing is shown for tracks from other sources or not analysed yet).
+- `lib/pages/settings.dart`: a new Settings tab, "Audio quality" (the Lab).
+- `lib/main.dart`: starts the service and saves its results on exit.
+- `test/quality/`, `tool/quality_golden/`: the Dart port is compared with the JavaScript
+  engine (verdict table, synthetic signals, real file headers and, with libmpv, real
+  decoded audio). `test/app/plugin_ui_host_test.dart`: one flaky upstream test now waits
+  for its dialog instead of racing the plugin runtime.
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
