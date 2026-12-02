@@ -767,21 +767,15 @@ class Rail extends StatelessWidget {
             child: Column(
               children: [
                 const SizedBox(height: 92),
-                Container(
+                // FORK CHANGE: the Danon logo in full color (upstream: a monochrome
+                // mark inside a squircle).
+                Image.asset(
+                  'assets/app_icon.png',
                   width: 40,
                   height: 40,
-                  alignment: Alignment.center,
-                  decoration: squircle(14, color: P.ink),
-                  child: Image.asset(
-                    'assets/icons/png/24/logo.png',
-                    width: 22,
-                    height: 22,
-                    color: P.ground,
-                    colorBlendMode: BlendMode.srcIn,
-                    filterQuality: FilterQuality.medium,
-                    gaplessPlayback: true,
-                    excludeFromSemantics: true,
-                  ),
+                  filterQuality: FilterQuality.medium,
+                  gaplessPlayback: true,
+                  excludeFromSemantics: true,
                 ),
                 const SizedBox(height: 36),
                 // Hidden when the current source provides no home or Discover (local mode has neither)
