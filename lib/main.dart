@@ -16,6 +16,7 @@ import 'log.dart';
 import 'music/player.dart';
 import 'media_session.dart';
 import 'net/proxy.dart';
+import 'quality/service.dart';
 import 'shell.dart';
 import 'shortcuts.dart';
 import 'state.dart';
@@ -103,6 +104,10 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
           onTimeout: () {},
         );
         await Analytics.instance.flush(timeout: const Duration(seconds: 2));
+        await QualityService.instance.flush().timeout(
+          const Duration(seconds: 3),
+          onTimeout: () {},
+        );
         return AppExitResponse.exit;
       },
     );
@@ -111,6 +116,8 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
     state.startMcpIfEnabled();
     Updater.instance.start();
     Analytics.instance.start(snapshot: state.analyticsSnapshot);
+    // FORK CHANGE: audio quality analysis of the local library, in the background.
+    QualityService.instance.attach(state).ignore();
   }
 
   /// Theme colors are globals; const widgets don't rebuild on their own.
