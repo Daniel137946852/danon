@@ -25,6 +25,8 @@ import '../state.dart';
 import '../system.dart';
 import '../updater.dart';
 import '../version.dart';
+import '../whatsnew/service.dart';
+import '../whatsnew/ui/whats_new_tab.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'common.dart';
@@ -34,8 +36,18 @@ import 'plugin_settings.dart';
 import 'plugin_ui.dart';
 
 /// Category tabs on the Settings page.
-// FORK CHANGE: `quality` is Danon's audio quality "Lab", `backup` its backup / restore.
-enum SettingsTab { general, quality, backup, shortcuts, plugins, mcp, about }
+// FORK CHANGE: `quality` is Danon's audio quality "Lab", `backup` its backup / restore,
+// `whatsNew` its release notes and update notice.
+enum SettingsTab {
+  general,
+  quality,
+  backup,
+  shortcuts,
+  plugins,
+  mcp,
+  whatsNew,
+  about,
+}
 
 // Changing the theme rebuilds the whole tree, so the selected category lives outside
 final _nav = ValueNotifier(SettingsTab.general);
@@ -48,6 +60,23 @@ void openSettings(AppState app, [SettingsTab tab = SettingsTab.general]) {
 
 /// Opens the "Plugins" category of Settings (used by "Add music source" in the empty library).
 void openPluginSettings(AppState app) => openSettings(app, SettingsTab.plugins);
+
+/// FORK CHANGE: a "jump to" link of the release notes: a tab of Settings (`/settings/<tab>`)
+/// or any other page of the app.
+void _jumpTo(AppState app, String path) {
+  const prefix = '/settings/';
+  if (path.startsWith(prefix)) {
+    final name = path.substring(prefix.length);
+    for (final tab in SettingsTab.values) {
+      if (tab.name == name) {
+        _nav.value = tab;
+        return;
+      }
+    }
+    return;
+  }
+  app.go(path);
+}
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -107,6 +136,7 @@ class _SettingsPageState extends State<SettingsPage> {
       (SettingsTab.shortcuts, 'keyboard', l.settingsShortcuts),
       (SettingsTab.plugins, 'plugin', l.settingsPlugins),
       (SettingsTab.mcp, 'mcp', 'MCP'),
+      (SettingsTab.whatsNew, 'clock', "What's New"),
       (SettingsTab.about, 'info', l.settingsAbout),
     ];
     final currentNav = _nav.value;
@@ -169,6 +199,21 @@ class _SettingsPageState extends State<SettingsPage> {
                             Flexible(
                               child: tx(label, 15, w: w500, f: F.semi, c: fg),
                             ),
+                            // FORK CHANGE: a dot while the release notes are unread.
+                            if (tab == SettingsTab.whatsNew)
+                              ListenableBuilder(
+                                listenable: WhatsNewService.instance,
+                                builder: (_, _) => WhatsNewService.instance.unread
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(left: 8),
+                                        child: Container(
+                                          width: 7,
+                                          height: 7,
+                                          decoration: squircle(3.5, color: accent),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
                           ],
                         ),
                       );
@@ -214,6 +259,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     key: ValueKey('plugins'),
                   ),
                   SettingsTab.mcp => const _McpTab(key: ValueKey('mcp')),
+                  SettingsTab.whatsNew => WhatsNewTab(
+                    key: const ValueKey('whatsnew'),
+                    onJump: (path) => _jumpTo(app, path),
+                  ),
                   SettingsTab.about => const _AboutTab(key: ValueKey('about')),
                 },
               ),
