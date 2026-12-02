@@ -139,6 +139,24 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  // FORK CHANGE: Danon's own tabs of the settings page open without errors.
+  testWidgets('Danon settings tabs: audio quality and backup', (t) async {
+    await boot(t);
+    app.open('/settings');
+    await _frames(t);
+    await t.tap(find.text('Audio quality'));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Your library'), findsOneWidget);
+    await t.tap(find.text('Backup'));
+    await _frames(t);
+    expect(t.takeException(), isNull);
+    expect(find.text('Back up your library'), findsOneWidget);
+    expect(find.text('Create backup…'), findsOneWidget);
+    expect(find.text('Restore from backup…'), findsOneWidget);
+    expect(find.text('Find them in a folder…'), findsOneWidget);
+  });
+
   testWidgets('library mini-player fits in a short Linux window', (t) async {
     app.queue = [
       Track.of(const m.Track(id: 'fixture', source: 'local', name: 'Track')),
