@@ -8,6 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 
 import '../analytics.dart';
+import '../backup/ui/backup_tab.dart';
 import '../l10n/l10n.dart';
 import '../log.dart';
 import '../mcp/config.dart';
@@ -33,8 +34,8 @@ import 'plugin_settings.dart';
 import 'plugin_ui.dart';
 
 /// Category tabs on the Settings page.
-// FORK CHANGE: `quality` is Danon's audio quality "Lab".
-enum SettingsTab { general, quality, shortcuts, plugins, mcp, about }
+// FORK CHANGE: `quality` is Danon's audio quality "Lab", `backup` its backup / restore.
+enum SettingsTab { general, quality, backup, shortcuts, plugins, mcp, about }
 
 // Changing the theme rebuilds the whole tree, so the selected category lives outside
 final _nav = ValueNotifier(SettingsTab.general);
@@ -102,6 +103,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final nav = [
       (SettingsTab.general, 'gear', l.settingsGeneral),
       (SettingsTab.quality, 'headphones', 'Audio quality'),
+      (SettingsTab.backup, 'database', 'Backup'),
       (SettingsTab.shortcuts, 'keyboard', l.settingsShortcuts),
       (SettingsTab.plugins, 'plugin', l.settingsPlugins),
       (SettingsTab.mcp, 'mcp', 'MCP'),
@@ -201,6 +203,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   SettingsTab.quality => const QualityLabTab(
                     key: ValueKey('quality'),
                   ),
+                  SettingsTab.backup => const BackupTab(key: ValueKey('backup')),
                   SettingsTab.shortcuts => ShortcutsTab(
                     key: const ValueKey('shortcuts'),
                     supportsMediaKeys:
