@@ -41,5 +41,13 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
   plugins and tools may depend on.
 - Translation files (the plugin "requires YesPlayMusic x.y" messages refer to
   upstream's plugin API version).
-- `windows/packaging/installer.iss` (Inno Setup installer) and the upstream
-  release workflows: not used by this fork yet.
+- `windows/packaging/installer.iss` (Inno Setup installer): not used by this fork.
+- Upstream's workflows (`ci.yml`, `release.yml`, `landing.yml`, `winget.yml`) stay in the
+  tree to keep merges from upstream simple, but they are disabled in this fork's
+  Actions settings.
+
+## Build
+
+- `.github/workflows/build-windows.yml` (new): runs `flutter analyze` and
+  `flutter test`, builds the Windows x64 release and publishes a portable zip with its
+  SHA-256 as an artifact. A `v*` tag also creates a draft release. No secrets, no signing.
