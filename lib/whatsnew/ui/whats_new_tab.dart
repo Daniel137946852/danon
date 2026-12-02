@@ -1,0 +1,314 @@
+// Danon: "What's New" and update notices, the "What's New" tab of Settings: the update
+// check, then the notes of each version (New, Changed, Fixed), newest first.
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../../l10n/l10n.dart';
+import '../../quality/ui/quality_badge.dart';
+import '../../quality/ui/quality_visuals.dart';
+import '../../quality/verdict.dart';
+import '../../theme.dart';
+import '../../ui.dart';
+import '../../updater.dart';
+import '../../version.dart';
+import '../changelog.dart';
+import '../release.dart';
+import '../service.dart';
+
+class WhatsNewTab extends StatefulWidget {
+  const WhatsNewTab({super.key, required this.onJump});
+
+  /// Takes the person to the page a "jump to" link names (see [ChangelogItem.jumpPath]).
+  final void Function(String path) onJump;
+
+  @override
+  State<WhatsNewTab> createState() => _WhatsNewTabState();
+}
+
+class _WhatsNewTabState extends State<WhatsNewTab> {
+  @override
+  void initState() {
+    super.initState();
+    // Opening the page counts as reading the notes of the installed version.
+    final s = WhatsNewService.instance;
+    unawaited(
+      s.load().then((_) {
+        if (mounted) s.markRead();
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = WhatsNewService.instance;
+    final u = Updater.instance;
+    final l = context.l10n;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1048),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([s, u]),
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _updates(l, u),
+            const SizedBox(height: 28),
+            if (!s.loaded)
+              tx('Loading…', 14, w: w500, c: P.muted)
+            else if (s.releases.isEmpty)
+              tx(
+                'The release notes could not be read.',
+                14,
+                w: w500,
+                c: P.muted,
+                lines: null,
+              )
+            else
+              for (final r in s.releases) ...[
+                _release(r, installed: releaseOf([r], appVersion) != null),
+                const SizedBox(height: 16),
+              ],
+            const SizedBox(height: 4),
+            tx(
+              'Danon $appVersion · based on YesPlayMusic (GPL-3.0)',
+              12,
+              w: w500,
+              c: P.faint,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ───────── update check ─────────
+
+  Widget _updates(AppLocalizations l, Updater u) {
+    final newer = u.latest;
+    final published = isoDay(u.latestPublished);
+    final status = u.statusText(l);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        tx('Updates', 20, w: w700, f: F.semi),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          decoration: squircle(
+            24,
+            color: P.surface,
+            side: newer == null
+                ? BorderSide.none
+                : BorderSide(color: accent.withValues(alpha: 0.6)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          tx(
+                            newer == null
+                                ? 'Danon $appVersion'
+                                : 'Danon $newer is available',
+                            15,
+                            w: w700,
+                          ),
+                          const SizedBox(height: 4),
+                          tx(
+                            [
+                              if (newer != null) 'You have $appVersion.',
+                              if (newer != null && published.isNotEmpty)
+                                'Published $published.',
+                              if (newer == null && status.isNotEmpty) status,
+                              if (newer == null && status.isEmpty)
+                                u.autoCheck
+                                    ? 'Danon looks for a newer version once a day. Nothing is downloaded or installed for you.'
+                                    : 'Automatic checks are off (Settings → About).',
+                            ].join(' '),
+                            12,
+                            w: w500,
+                            c: P.faint,
+                            lines: null,
+                            h: 1.4,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    if (newer != null)
+                      Btn(
+                        label: l.aboutDownloadVersion(newer),
+                        kind: BtnKind.primary,
+                        onTap: u.openDownload,
+                      )
+                    else
+                      Btn(
+                        label: u.checking ? l.aboutChecking : l.aboutCheckUpdate,
+                        onTap: u.checking ? null : () => u.check(manual: true),
+                      ),
+                  ],
+                ),
+              ),
+              if (newer != null) ...[
+                Container(height: 1, color: P.line),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: tx(
+                    'To update: download the new version, close Danon, and unzip it over the old one '
+                    '(or anywhere). Your library, settings and analyses stay where they are.',
+                    12,
+                    w: w500,
+                    c: P.muted,
+                    lines: null,
+                    h: 1.45,
+                  ),
+                ),
+                if (u.latestNotes.isNotEmpty) ...[
+                  Container(height: 1, color: P.line),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: SingleChildScrollView(
+                        child: tx(
+                          u.latestNotes,
+                          12,
+                          w: w500,
+                          c: P.muted,
+                          lines: null,
+                          h: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ───────── one release ─────────
+
+  Widget _release(ChangelogRelease r, {required bool installed}) {
+    final warn = qualityColor(VerdictLevel.warn);
+    final jumps = <String, String>{};
+    for (final it in r.items) {
+      if (it.jumpPath != null && it.jumpLabel != null) {
+        jumps.putIfAbsent(it.jumpPath!, () => it.jumpLabel!);
+      }
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
+      decoration: squircle(24, color: P.surface),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              tx('Version ${r.version}', 18, w: w700, f: F.semi),
+              if (installed) ...[
+                const SizedBox(width: 10),
+                QualityPill(label: 'Installed', color: accent),
+              ],
+              const Spacer(),
+              if (r.date.isNotEmpty) tx(r.date, 12, w: w500, c: P.faint, tnum: true),
+            ],
+          ),
+          const SizedBox(height: 10),
+          tx(r.summary, 14, w: w500, c: P.muted, lines: null, h: 1.5),
+          if (r.action != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: squircle(14, color: warn.withValues(alpha: 0.14)),
+              child: tx(
+                'Action required: ${r.action}',
+                13,
+                w: w600,
+                c: warn,
+                lines: null,
+                h: 1.45,
+              ),
+            ),
+          ],
+          _list('New', r.added),
+          _list('Changed', r.changed),
+          _list('Fixed', r.fixed),
+          if (jumps.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                tx('Jump to', 12, w: w600, c: P.faint),
+                for (final e in jumps.entries)
+                  Btn(
+                    label: '${e.value} →',
+                    size: BtnSize.s,
+                    onTap: () => widget.onJump(e.key),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _list(String title, List<ChangelogItem> items) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          tx(title, 13, w: w700, c: P.faint),
+          const SizedBox(height: 8),
+          for (final it in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7, right: 12),
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: squircle(3, color: accent),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        tx(it.title, 14, w: w700, lines: null, h: 1.35),
+                        if (it.text.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          tx(it.text, 13, w: w500, c: P.muted, lines: null, h: 1.45),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
