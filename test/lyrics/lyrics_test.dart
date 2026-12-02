@@ -69,7 +69,9 @@ void main() {
       expect(l.lrc, contains('From the web'));
       expect(asked, hasLength(1));
       final e = asked.single;
-      expect((e.title, e.artists, e.album), ('Bare Song', ['Some Artist'], 'Some Album'));
+      expect(e.title, 'Bare Song');
+      expect(e.artists, ['Some Artist']);
+      expect(e.album, 'Some Album');
       expect(e.durationMs, closeTo(3000, 200));
     });
 
