@@ -16,6 +16,7 @@ import 'library_pagination.dart';
 import 'local_lists/store.dart';
 import 'music/local/local_index.dart';
 import 'music/local/local_source.dart';
+import 'music/local/wav_tags.dart';
 import 'music/lrc.dart' as lrc;
 import 'cache/audio_cache.dart';
 import 'cache/image_cache.dart';
@@ -641,6 +642,7 @@ class AppState extends ChangeNotifier {
     _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _dropLocalPlaylists(); // FORK CHANGE: they show the files that are there now
+    _repairQueuedWavs(src); // FORK CHANGE
     final current = track;
     final ref = current.ref;
     if (ref != null &&
@@ -2540,6 +2542,33 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('player: $e');
     }
+  }
+
+  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a WAV file's title
+  /// read wrongly, and no length: those songs take what the library says now.
+  void _repairQueuedWavs(LocalSource src) {
+    bool wrong(Track t) {
+      final ref = t.ref;
+      return ref != null &&
+          ref.source == src.id &&
+          ref.id.toLowerCase().endsWith('.wav') &&
+          (t.seconds == 0 || [t.title, t.artist, t.album].any(looksGarbled));
+    }
+
+    if (!queue.any(wrong)) return;
+    final entries = {for (final e in src.entries) e.path: e};
+    // The same object stands for the same song in both orders of the queue.
+    final replaced = Map<Track, Track>.identity();
+    Track fresh(Track t) => replaced.putIfAbsent(t, () {
+      final e = wrong(t) ? entries[t.ref!.id] : null;
+      return e == null ? t : Track.of(src.track(e));
+    });
+    queue = [for (final t in queue) fresh(t)];
+    if (_unshuffled case final original?) {
+      _unshuffled = [for (final t in original) fresh(t)];
+    }
+    _playerStructureChanged();
+    _savePlayerSoon();
   }
 
   static LoopMode _parseLoopMode(Object? raw) => switch (raw) {
