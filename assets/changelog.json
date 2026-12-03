@@ -2,7 +2,21 @@
   {
     "version": "3.2.1",
     "date": "2026-12-03",
-    "summary": "Your local files now keep their hearts and can go into playlists, and one more kind of lossy source is detected.",
+    "summary": "Your local files now keep their hearts and can go into playlists, one more kind of lossy source is detected, and Danon is lighter.",
+    "changed": [
+      {
+        "title": "Much less memory while analyzing",
+        "text": "Tracks are now measured while they are read, instead of being loaded whole. The results are the same."
+      },
+      {
+        "title": "Smaller download and program",
+        "text": "An updater that was shipped but never used (WinSparkle) is gone, the icon takes less room (same picture) and the package is compressed harder."
+      },
+      {
+        "title": "Big libraries",
+        "text": "During a long first analysis the results are written less often, and the Audio quality page sorts faster."
+      }
+    ],
     "new": [
       {
         "title": "Likes and playlists for local files",
