@@ -87,6 +87,20 @@ void main() {
     expect(lists.playlist(made.id)!.tracks, hasLength(4));
   });
 
+  test('a saved local album is still saved in the next app', () async {
+    final app = AppState();
+    const al = Album(id: 'al:x\x01kept', title: 'Kept', artist: 'X', cover: '', year: 0, spine: 42);
+    await app.toggleSaveAlbum(al);
+    app.dispose();
+    final next = AppState();
+    expect(next.savedAlbums, contains(al.id));
+    await next.toggleSaveAlbum(al);
+    next.dispose();
+    final after = AppState();
+    expect(after.savedAlbums, isNot(contains(al.id)));
+    after.dispose();
+  });
+
   test('a like on a local file is still there in the next app', () async {
     final app = AppState();
     final local = LocalSource(folders: const [], cacheDir: tmp.path, lists: app.localLists);

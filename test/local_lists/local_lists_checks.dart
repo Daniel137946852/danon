@@ -87,6 +87,17 @@ Future<List<String>> checkListsKept() => _inTemp((tmp, r) async {
   final c = LocalLists(file);
   r.expect(c.liked.length == 1 && c.playlists.length == 1, 'unlike and delete are saved');
 
+  c.setAlbumSaved('al:x\x01first', true);
+  c.setAlbumSaved('al:x\x01second', true);
+  c.setAlbumSaved('al:x\x01first', true);
+  c.setAlbumSaved('al:x\x01second', false);
+  r.expect(LocalLists(file).savedAlbums.join('|') == 'al:x\x01first', 'saved albums are kept, once each');
+  // a file written before albums were kept still opens
+  final older = p.join(tmp.path, 'older.json');
+  File(older).writeAsStringSync('{"version":1,"liked":[{"p":"a"}],"playlists":[]}');
+  final o = LocalLists(older);
+  r.expect(o.savedAlbums.isEmpty && o.isLiked('a') && o.setAside == null, 'no album list is fine');
+
   r.refused(() => c.create('   '), 'an empty name');
   r.refused(() => c.rename(pl.id, ''), 'renaming to nothing');
   r.refused(() => c.add('nope', const [ListedTrack('a')]), 'adding to an unknown playlist');
