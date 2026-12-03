@@ -66,10 +66,12 @@ older one are analysed again.
 
 ## Added: likes and playlists for local files
 
-Upstream has the screens (hearts, "Add to playlist", playlist cards and pages, rename,
-delete, reorder) but only plugin sources can keep them: for local files a heart was forgotten
-at the next start and there were no playlists. The local source now offers them, with the
-upstream screens unchanged.
+Upstream has the screens (hearts on songs and albums, "Add to playlist", playlist cards and
+pages, rename, delete, reorder) but only plugin sources can keep them: for local files a
+heart was forgotten at the next start and there were no playlists. The local source now
+offers them, with the upstream screens unchanged (one detail: the round badge of a local
+playlist shows a note instead of "?", `lib/pages/playlist.dart`). Saved albums are
+remembered by the id made from their tags.
 
 - `lib/local_lists/store.dart` (new, pure Dart): `%APPDATA%\Danon\local-library.json`, atomic
   writes, a `.bak` refreshed at most every six hours, an unreadable file set aside as
@@ -195,6 +197,14 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
   fake LRCLIB server (errors, timeouts, huge or garbage answers, concurrency), and how the
   local source uses the hook. `dart tool/lyrics_check.dart --real` also asks the real
   lrclib.net about a famous song.
+
+## Fixed: crash on quitting (Windows)
+
+`windows/runner/main.cpp`: after an app-wide quit (`exitApplication`, used by "Update now" and
+"Quit Danon") the message loop ends with the window still open, and the Flutter engine was only
+destroyed after `CoUninitialize`: the process ended with an access violation in
+`flutter_windows.dll`. The window is now destroyed before COM is closed, as the tray's Quit
+does.
 
 ## Left as upstream on purpose
 
