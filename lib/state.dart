@@ -2544,14 +2544,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a WAV file's title
-  /// read wrongly, and no length: those songs take what the library says now.
+  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a WAV or AIFF file's
+  /// title read wrongly, and no length: those songs take what the library says now.
   void _repairQueuedWavs(LocalSource src) {
     bool wrong(Track t) {
       final ref = t.ref;
-      return ref != null &&
-          ref.source == src.id &&
-          ref.id.toLowerCase().endsWith('.wav') &&
+      if (ref == null || ref.source != src.id) return false;
+      final type = audioTypes[p.extension(ref.id).toLowerCase()];
+      return (type == 'wav' || type == 'aiff') &&
           (t.seconds == 0 || [t.title, t.artist, t.album].any(looksGarbled));
     }
 
