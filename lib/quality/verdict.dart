@@ -191,6 +191,25 @@ class Verdict {
 /// "16.9 kHz".
 String formatKhz(double hz) => '${(hz / 1000).toStringAsFixed(1)} kHz';
 
+/// Signal measured at least this far above a cutoff means the file is not empty there.
+const double residueAboveCutHz = 1000;
+
+/// A title or file name that announces an edit changing the speed of the music.
+final RegExp _speedEdit = RegExp(
+  r'slowed|slow\s*(?:\+|&|and|n)\s*reverb|ralenti|daycore',
+  caseSensitive: false,
+);
+
+/// A note to show with a "lowpass found" verdict when [name] announces a slowed down
+/// version: slowing a track down moves its highest frequencies down too, so the cut can
+/// come from the edit even if its source was lossless. Null when it does not apply. The
+/// verdict itself is not changed.
+String? speedEditNote(Verdict v, String name) {
+  if (v.flags['lossyOrigin'] != true || !_speedEdit.hasMatch(name)) return null;
+  return 'This looks like a slowed-down version. Slowing a track down also moves its highest '
+      'frequencies down, so this cut alone does not prove a lossy source.';
+}
+
 /// Bitrate of a typical MP3 whose lowpass is at [hz].
 int bitrateFromCutoff(double hz) {
   if (hz >= 19300) return 256;
@@ -281,10 +300,24 @@ Verdict judgeTrack(TrackInfo info, QualityAnalysis a) {
       summary = hard
           ? 'Spectrum cut sharply at ${formatKhz(cut)}: the signature of an MP3/AAC of about $srcBr kb/s converted to ${info.container}.'
           : 'Spectrum cut sharply at ${formatKhz(cut)}. Either an MP3 of about $srcBr kb/s that was converted, or a master filtered at 20 kHz.';
-      reasons.add(
-        'Abrupt cutoff at ${formatKhz(cut)} (a ${jsRound(a.cliffDb).toInt()} dB drop), then no signal at all up to ${formatKhz(nyq)}.',
-      );
-      reasons.add('A truly lossless file keeps signal up to the limit of its sample rate.');
+      final drop = jsRound(a.cliffDb).toInt();
+      // "an 8 dB drop", "an 11 dB drop", "an 18 dB drop"...
+      final article = drop == 8 || drop == 11 || drop == 18 || (drop >= 80 && drop < 90)
+          ? 'an'
+          : 'a';
+      // Sillon's wording says "no signal at all", which is wrong when something much
+      // weaker is still measured above the cliff.
+      if (bw > cut + residueAboveCutHz) {
+        reasons.add(
+          'Abrupt cutoff at ${formatKhz(cut)} ($article $drop dB drop). Only much weaker content remains above it, up to ${formatKhz(bw)}.',
+        );
+        reasons.add('A lossless master normally fades out gradually: a wall like this comes from a lowpass filter.');
+      } else {
+        reasons.add(
+          'Abrupt cutoff at ${formatKhz(cut)} ($article $drop dB drop), then no signal at all up to ${formatKhz(nyq)}.',
+        );
+        reasons.add('A truly lossless file keeps signal up to the limit of its sample rate.');
+      }
       reasons.add('Likely source: an MP3 or AAC of about $srcBr kb/s.');
       origin = 'MP3/AAC ≈ $srcBr kb/s';
       srcKbps = srcBr;
