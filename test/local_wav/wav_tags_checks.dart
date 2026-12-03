@@ -91,6 +91,15 @@ List<String> checkWavTags() {
       expect(looksGarbled(garbled) && !looksGarbled(text), 'garbled form of $text');
     }
     expect(!looksGarbled('Café déjà, Øneheart, naïve') && !looksGarbled('晚風'), 'ordinary names');
+
+    // Put right, also when trimming ate the last byte; ordinary text is left alone.
+    for (final text in [arabic, bold, 'Voilà', 'été', 'Ça va']) {
+      final read = latin1.decode(utf8.encode(text)).trim();
+      expect(repairGarbled(read) == text, 'repaired $text: ${repairGarbled(read)}');
+    }
+    for (final text in ['Café déjà', 'Øneheart', '晚風', 'plain', '']) {
+      expect(repairGarbled(text) == text, 'left alone: $text');
+    }
   } finally {
     dir.deleteSync(recursive: true);
   }
