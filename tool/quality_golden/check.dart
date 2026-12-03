@@ -37,6 +37,9 @@ Future<void> main(List<String> args) async {
   report('Danon wording', checkDanonWording(), sw);
 
   sw = Stopwatch()..start();
+  report('wall behind bursts', checkHiddenWall(), sw);
+
+  sw = Stopwatch()..start();
   final synth = synthMusic(1 << 19, 44100, 4242);
   stdout.writeln('      synthetic music ready (${sw.elapsedMilliseconds} ms)');
   for (final kind in ['full', 'lp16', 'fake24', 'up88', 'hires']) {
