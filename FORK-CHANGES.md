@@ -230,9 +230,13 @@ as Latin-1, while tools write UTF-8 (garbled titles), and stops at a `data` chun
 larger than the file, as in WAVs written to a pipe (length 0:00).
 
 - `lib/music/local/wav_tags.dart` (new): reads that text as UTF-8 when it is valid UTF-8, and
-  takes the length from what the file really holds.
+  takes the length from what the file really holds. It also puts right UTF-8 that the library
+  read as Latin-1 elsewhere (the `NAME` / `AUTH` chunks of AIFF).
 - `lib/music/local/local_source.dart`: uses it for `.wav` files (a readable ID3 value still
-  comes first). A cached WAV with no length or with garbled text is read again at the next scan.
+  comes first) and `.aiff` files. A cached one with no length or with garbled text is read
+  again at the next scan.
+- Not corrected (rare): MP3 ID3v2 text stored as UTF-16 big-endian comes out garbled from the
+  same library.
 - `lib/state.dart`: songs of a saved queue that carry those wrong values take the library's.
 - `test/local_wav/`, `tool/wav_tags_check.dart`.
 
