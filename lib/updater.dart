@@ -1,16 +1,17 @@
 // Update checks.
 //
-// Official macOS / Windows releases (built with --dart-define=YPM_SPARKLE=true) use
-// Sparkle / WinSparkle: periodic background checks, with download, signature verification, install and relaunch in system dialogs.
-// Otherwise (Linux, self-built versions) check the latest Release on GitHub, and when there's a new version
-// show it in Settings → About; clicking opens the download page.
+// Checks the latest Release on GitHub, and when there's a new version shows it in
+// Settings → About and "What's New"; Danon installs it from there (lib/update).
+//
+// FORK CHANGE: upstream also carries Sparkle / WinSparkle (package auto_updater), used
+// by builds made with --dart-define=YPM_SPARKLE=true. Danon never builds with it, so the
+// library was shipped and loaded into the program without ever being used: it is gone.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
-import 'package:auto_updater/auto_updater.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -34,10 +35,10 @@ Uri? get _testApi {
 }
 
 Uri get _latestApi => _testApi ?? Uri.parse('https://api.github.com/repos/$_repo/releases/latest');
-const _sparkle = bool.fromEnvironment('YPM_SPARKLE');
 
 /// Intel and Windows ARM64 use separate feeds; Apple Silicon and Windows x64
 /// keep the existing feed URLs for compatibility with already installed apps.
+/// (Only upstream's release pipeline still needs these names.)
 String appcastFileName(Abi abi) => switch (abi) {
   Abi.macosX64 => 'appcast-macos-x64.xml',
   Abi.macosArm64 => 'appcast-macos.xml',
@@ -51,9 +52,6 @@ class Updater extends ChangeNotifier {
 
   static const repoPage = 'https://github.com/$_repo';
   static const releasesPage = 'https://github.com/$_repo/releases';
-
-  /// Auto-update with Sparkle / WinSparkle.
-  bool get native => _sparkle && (Platform.isMacOS || Platform.isWindows);
 
   /// Automatically check for updates (can be turned off in Settings).
   bool autoCheck = true;
@@ -96,14 +94,6 @@ class Updater extends ChangeNotifier {
         autoCheck = j['autoCheck'] as bool;
       }
     } catch (_) {}
-    if (native) {
-      await autoUpdater.setFeedURL(
-        'https://github.com/$_repo/releases/latest/download/${appcastFileName(Abi.current())}',
-      );
-      await autoUpdater.setScheduledCheckInterval(autoCheck ? 86400 : 0);
-      if (autoCheck) await autoUpdater.checkForUpdates(inBackground: true);
-      return;
-    }
     _schedule();
   }
 
@@ -123,19 +113,12 @@ class Updater extends ChangeNotifier {
     try {
       await File(_file).writeAsString(jsonEncode({'autoCheck': on}));
     } catch (_) {}
-    if (native) {
-      await autoUpdater.setScheduledCheckInterval(on ? 86400 : 0);
-    } else {
-      _schedule();
-    }
+    _schedule();
   }
 
-  /// Checks for updates. [manual] means the user clicked "Check for updates": Sparkle shows a result dialog.
+  /// Checks for updates. [manual] means the user clicked "Check for updates": the result
+  /// is then shown on the settings page.
   Future<void> check({bool manual = false}) async {
-    if (native) {
-      await autoUpdater.checkForUpdates(inBackground: !manual);
-      return;
-    }
     if (checking) return;
     checking = true;
     if (manual) _statusKind = 'checking';
