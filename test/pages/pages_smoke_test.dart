@@ -159,7 +159,7 @@ void main() {
     expect(find.text('Find them in a folder…'), findsOneWidget);
     // The check for moved files runs in a background isolate and must answer (a failure
     // there used to leave "Not checked yet" for ever).
-    final answered = find.text('Every analysed file is where it was');
+    final answered = find.text('Every file Danon remembers is where it was');
     for (var i = 0; i < 50 && answered.evaluate().isEmpty; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await t.pump();
@@ -181,8 +181,9 @@ void main() {
     expect(find.text('Updates'), findsOneWidget);
     expect(find.text('Version $appVersion'), findsOneWidget);
     expect(find.text('Installed'), findsOneWidget);
-    await t.ensureVisible(find.text('Backup →'));
-    await t.tap(find.text('Backup →'));
+    // more than one version may link there: the newest comes first
+    await t.ensureVisible(find.text('Backup →').first);
+    await t.tap(find.text('Backup →').first);
     await _frames(t);
     expect(t.takeException(), isNull);
     expect(find.text('Back up your library'), findsOneWidget);
