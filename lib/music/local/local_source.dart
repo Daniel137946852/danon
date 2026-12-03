@@ -22,6 +22,7 @@ import '../lrc.dart';
 import '../models.dart';
 import '../source.dart';
 import 'mp3_info.dart';
+import 'wav_tags.dart';
 
 /// Extensions the local source can play → Stream.type.
 const audioTypes = {
@@ -944,10 +945,13 @@ tags.AudioMetadata _readScanMetadata(File file) {
     folderCover = coverIn(albumFolder);
   }
 
+  final isWav = p.extension(path).toLowerCase() == '.wav';
   if (cached != null &&
       cached.modified.millisecondsSinceEpoch ==
           stat.modified.millisecondsSinceEpoch &&
-      cached.size == stat.size) {
+      cached.size == stat.size &&
+      // FORK CHANGE: a WAV that an earlier version read wrongly is read again.
+      !(isWav && _readWrongly(cached))) {
     if (folderCover.isNotEmpty) {
       // Folder covers always take precedence over embedded art, so tags don't need re-reading.
       return (_cloneEntry(cached, path: path, cover: folderCover), false);
@@ -966,20 +970,30 @@ tags.AudioMetadata _readScanMetadata(File file) {
     m = null;
   }
 
+  // FORK CHANGE: the text and the length of WAV files, which the library gets wrong
+  // (wav_tags.dart). A readable value from an ID3 tag still comes first.
+  final wav = isWav ? readWavTags(f) : null;
+  String? text(String? ofWav, String? ofLibrary) {
+    final library = _clean(ofLibrary);
+    if (ofWav == null || wav == null) return library;
+    return wav.hasId3 && library != null && !looksGarbled(library) ? library : _clean(ofWav);
+  }
+
   final (fileArtist, fileTitle) = _fromFilename(
     p.basenameWithoutExtension(path),
   );
-  final title = _clean(m?.title) ?? fileTitle;
-  var artists = splitArtists(_clean(m?.artist) ?? '');
+  final title = text(wav?.title, m?.title) ?? fileTitle;
+  var artists = splitArtists(text(wav?.artist, m?.artist) ?? '');
   if (artists.isEmpty && m != null) {
     artists = [for (final s in m.performers) ...splitArtists(s)];
   }
   if (artists.isEmpty && fileArtist.isNotEmpty) artists = [fileArtist];
-  final album = _clean(m?.album) ?? '';
+  final album = text(wav?.album, m?.album) ?? '';
   final albumArtist = _clean(m?.albumArtist) ?? '';
 
   final isMp3 = p.extension(path).toLowerCase() == '.mp3';
-  final duration = (isMp3 ? infoHeaderDuration(f) : null) ?? m?.duration;
+  var duration = (isMp3 ? infoHeaderDuration(f) : null) ?? m?.duration;
+  if (duration == null || duration == Duration.zero) duration = wav?.duration;
 
   var cover = folderCover;
   if (cover.isEmpty && m != null && m.pictures.isNotEmpty) {
@@ -1008,6 +1022,10 @@ tags.AudioMetadata _readScanMetadata(File file) {
     true,
   );
 }
+
+/// FORK CHANGE: no length, or text that looks like UTF-8 read as Latin-1.
+bool _readWrongly(LocalEntry e) =>
+    e.durationMs == 0 || [e.title, e.album, ...e.artists].any(looksGarbled);
 
 String? _clean(String? s) {
   final t = s?.replaceAll('\x00', '').trim();
