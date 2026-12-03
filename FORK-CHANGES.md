@@ -223,6 +223,19 @@ destroyed after `CoUninitialize`: the process ended with an access violation in
 `flutter_windows.dll`. The window is now destroyed before COM is closed, as the tray's Quit
 does.
 
+## Fixed: WAV titles and lengths
+
+The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
+as Latin-1, while tools write UTF-8 (garbled titles), and stops at a `data` chunk announced
+larger than the file, as in WAVs written to a pipe (length 0:00).
+
+- `lib/music/local/wav_tags.dart` (new): reads that text as UTF-8 when it is valid UTF-8, and
+  takes the length from what the file really holds.
+- `lib/music/local/local_source.dart`: uses it for `.wav` files (a readable ID3 value still
+  comes first). A cached WAV with no length or with garbled text is read again at the next scan.
+- `lib/state.dart`: songs of a saved queue that carry those wrong values take the library's.
+- `test/local_wav/`, `tool/wav_tags_check.dart`.
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
