@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import '../local_lists/store.dart';
 import '../quality/store.dart';
 import 'common.dart';
 import 'manifest.dart';
@@ -24,6 +25,7 @@ import 'manifest.dart';
 const restorableItems = {
   'prefs.json',
   'search_history.json',
+  localListsFileName,
   'quality',
   'plugins',
   'plugin-data',
@@ -82,6 +84,7 @@ String? _itemOf(String name) {
   switch (rel) {
     case 'prefs.json':
     case 'search_history.json':
+    case localListsFileName:
       return rel;
     case 'quality/index.json':
     case 'quality/settings.json':
@@ -329,6 +332,7 @@ Future<RestoreResult> stageRestore(
 
     _rewritePrefs(stageData, manifest, newFolders);
     _rewriteQuality(stageData, pathMap, mtimeOf);
+    _rewriteLists(stageData, pathMap);
 
     File(p.join(pending, 'pending.json')).writeAsStringSync(
       jsonEncode({
@@ -408,6 +412,22 @@ void _rewriteQuality(String stageData, Map<String, String> pathMap, Map<String, 
     final from = File(p.join(dir, '${QualityStore.keyFor(old)}.bin'));
     if (from.existsSync()) from.renameSync(p.join(dir, '${QualityStore.keyFor(fresh)}.bin'));
   }
+}
+
+/// Follows the music to its new place in the liked songs and playlists too. A damaged file
+/// stops the restore, like damaged settings.
+void _rewriteLists(String stageData, Map<String, String> pathMap) {
+  final f = File(p.join(stageData, localListsFileName));
+  if (!f.existsSync()) return;
+  final LocalListsData lists;
+  try {
+    lists = LocalListsData.decode(f.readAsStringSync());
+  } on Object {
+    throw const BackupException(
+      'The likes and playlists in the backup are damaged, so nothing was restored.',
+    );
+  }
+  if (lists.relink(pathMap) > 0) f.writeAsStringSync(lists.encode(), flush: true);
 }
 
 // ───────── step 2: at the next start ─────────

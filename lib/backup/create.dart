@@ -4,6 +4,7 @@
 //   manifest.json            what is inside, and where the music came from
 //   data/prefs.json          settings (music folders, shortcuts, equalizer...)
 //   data/search_history.json
+//   data/local-library.json  liked songs and playlists of local files
 //   data/quality/...         audio quality analyses and their spectrograms
 //   data/plugins/...         installed plugins                      (optional)
 //   data/plugin-data/...     what plugins store (may hold sign-ins) (optional)
@@ -18,6 +19,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import '../local_lists/store.dart';
 import 'common.dart';
 import 'manifest.dart';
 
@@ -243,6 +245,10 @@ Future<BackupResult> createBackup(
   final history = File(p.join(support, 'search_history.json'));
   if (history.existsSync()) {
     items.add(_Item('data/search_history.json', history, history.lengthSync()));
+  }
+  final lists = File(p.join(support, localListsFileName));
+  if (lists.existsSync()) {
+    items.add(_Item('data/$localListsFileName', lists, lists.lengthSync()));
   }
   final qualityDir = Directory(p.join(support, 'quality'));
   final index = File(p.join(qualityDir.path, 'index.json'));
