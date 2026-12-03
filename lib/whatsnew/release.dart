@@ -4,6 +4,25 @@
 // come from the network, so they are treated as untrusted: the notes are plain text only,
 // capped in length, and the page to open must be on github.com over https.
 
+/// A file attached to a release.
+class ReleaseAsset {
+  const ReleaseAsset({
+    required this.name,
+    required this.url,
+    required this.size,
+    this.sha256,
+  });
+
+  final String name;
+
+  /// The download address, as sent: checked before use.
+  final String url;
+  final int size;
+
+  /// The checksum GitHub publishes for the file (64 hex digits, lower case), when it does.
+  final String? sha256;
+}
+
 /// The newest published release of the project.
 class LatestRelease {
   const LatestRelease({
@@ -11,7 +30,10 @@ class LatestRelease {
     required this.page,
     this.notes = '',
     this.published = '',
+    this.assets = const [],
   });
+
+  final List<ReleaseAsset> assets;
 
   /// `3.3.0` (without a leading `v`).
   final String version;
@@ -62,7 +84,23 @@ LatestRelease? parseLatestRelease(
     page: page,
     notes: notes,
     published: '${j['published_at'] ?? ''}',
+    assets: _assets(j['assets']),
   );
+}
+
+List<ReleaseAsset> _assets(Object? list) {
+  if (list is! List) return const [];
+  final digest = RegExp(r'^sha256:([0-9a-fA-F]{64})$');
+  return [
+    for (final a in list)
+      if (a is Map && a['name'] is String && a['browser_download_url'] is String && a['size'] is int)
+        ReleaseAsset(
+          name: a['name'] as String,
+          url: a['browser_download_url'] as String,
+          size: a['size'] as int,
+          sha256: digest.firstMatch('${a['digest'] ?? ''}')?.group(1)?.toLowerCase(),
+        ),
+  ];
 }
 
 /// `2026-12-02` from an ISO date or date-time, or '' when it does not look like one.
