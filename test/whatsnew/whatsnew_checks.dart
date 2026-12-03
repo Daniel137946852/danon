@@ -110,7 +110,7 @@ List<String> checkShippedChangelog(Set<String> settingsTabs, {String path = 'ass
   r.expect(list.isNotEmpty && list.first.version == appVersion, 'the newest entry is the app version $appVersion (${list.isEmpty ? 'none' : list.first.version})');
   final current = releaseOf(list, appVersion);
   r.expect(current != null && current.summary.length >= 20, 'the app version has a real summary');
-  r.expect(current != null && current.added.isNotEmpty, 'the app version lists something new');
+  r.expect(current != null && current.items.isNotEmpty, 'the app version lists at least one change');
   r.expect(list.map((e) => e.version).toSet().length == list.length, 'no version appears twice');
   for (final e in list) {
     r.expect(RegExp(r'^\d+\.\d+\.\d+$').hasMatch(e.version), 'version ${e.version} is x.y.z');
@@ -175,6 +175,19 @@ List<String> checkLatestRelease() {
   r.expect(long != null && long.notes.length == maxReleaseNotes + 1 && long.notes.endsWith('…'), 'long notes are cut (${long?.notes.length})');
   r.expect(parse({'tag_name': '3.3.0', 'body': null})?.notes == '', 'no notes is an empty string');
   r.expect(isoDay('2026-12-02T10:00:00Z') == '2026-12-02' && isoDay('') == '' && isoDay('yesterday') == '', 'isoDay');
+
+  // the release text is shown without its Markdown marks
+  const source =
+      'The summary.\n\n### New\n- **A title** -- what it does.\n- Another, with `%APPDATA%\\Danon`.\n\n'
+      '> **Action required** -- read this.\n\nTo update: see [the page](https://github.com/x/y)\nor download it.\n\n'
+      '- A wrapped item\n  that goes on.';
+  const readable =
+      'The summary.\n\nNew\n• A title: what it does.\n• Another, with %APPDATA%\\Danon.\n\n'
+      'Action required: read this.\n\nTo update: see the page or download it.\n\n'
+      '• A wrapped item that goes on.';
+  r.expect(plainNotes(source) == readable, 'markdown marks are removed (${jsonEncode(plainNotes(source))})');
+  r.expect(plainNotes('') == '' && plainNotes('\n\n\n') == '', 'empty notes stay empty');
+  r.expect(plainNotes('2 * 3 = 6 and snake_case_name') == '2 * 3 = 6 and snake_case_name', 'ordinary text is left alone');
   return r.errors;
 }
 
