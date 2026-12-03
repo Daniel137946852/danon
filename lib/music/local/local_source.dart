@@ -971,14 +971,13 @@ tags.AudioMetadata _readScanMetadata(File file) {
     m = null;
   }
 
-  // FORK CHANGE: the text and the length of WAV files, which the library gets wrong
-  // (wav_tags.dart). A readable value from an ID3 tag still comes first.
-  final wav = isWav ? readWavTags(f) : null;
-  String? text(String? ofWav, String? ofLibrary) {
-    var library = _clean(ofLibrary);
-    if (isAiff && library != null) library = repairGarbled(library);
-    if (ofWav == null || wav == null) return library;
-    return wav.hasId3 && library != null && !looksGarbled(library) ? library : _clean(ofWav);
+  // FORK CHANGE: the text of WAV and AIFF files and the length of WAV files, which the
+  // library gets wrong (wav_tags.dart). A readable value from an ID3 tag still comes first.
+  final wav = isWav ? readWavTags(f) : (isAiff ? readAiffTags(f) : null);
+  String? text(String? ofFile, String? ofLibrary) {
+    final library = _clean(ofLibrary);
+    if (ofFile == null || wav == null) return library;
+    return wav.hasId3 && library != null && !looksGarbled(library) ? library : _clean(ofFile);
   }
 
   final (fileArtist, fileTitle) = _fromFilename(

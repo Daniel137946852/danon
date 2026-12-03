@@ -116,23 +116,45 @@ String? wavText(Uint8List raw) {
 }
 
 /// A lead byte of UTF-8 followed by a continuation byte, each shown as a character of
-/// its own: what UTF-8 read as Latin-1 looks like. Also a final "Ã": all that is left of
-/// a final "à" once a reader has trimmed its second byte, a space in Latin-1.
-final _garbled = RegExp('[Â-ô][\u0080-¿]|Ã\$');
+/// its own: what UTF-8 read as Latin-1 looks like.
+final _garbled = RegExp('[Â-ô][\u0080-¿]');
 
 bool looksGarbled(String text) => _garbled.hasMatch(text);
 
-/// [text] put right when it is UTF-8 that was read as Latin-1 (the library does that with
-/// the NAME and AUTH chunks of AIFF too); anything else comes back as it was.
-String repairGarbled(String text) {
-  if (!looksGarbled(text) || text.codeUnits.any((c) => c > 0xFF)) return text;
-  // The library trims what it read, which eats a last byte that is a space in Latin-1.
-  for (final tail in const [<int>[], [0xA0], [0x85]]) {
-    try {
-      return utf8.decode([...text.codeUnits, ...tail]).trim();
-    } on FormatException {
-      // Try the next one.
+/// The title (NAME) and artist (AUTH) of the AIFF at [file], which the library reads as
+/// Latin-1 too; null when it is not a readable AIFF.
+WavTags? readAiffTags(File file) {
+  RandomAccessFile? raf;
+  try {
+    raf = file.openSync();
+    final length = raf.lengthSync();
+    final head = raf.readSync(12);
+    if (head.length < 12 || String.fromCharCodes(head, 0, 4) != 'FORM') return null;
+    final form = String.fromCharCodes(head, 8, 12);
+    if (form != 'AIFF' && form != 'AIFC') return null;
+    String? title, artist;
+    var hasId3 = false;
+    var at = 12;
+    for (var chunks = 0; chunks < 1000 && at + 8 <= length; chunks++) {
+      raf.setPositionSync(at);
+      final h = raf.readSync(8);
+      if (h.length < 8) break;
+      final id = String.fromCharCodes(h, 0, 4);
+      final size = ByteData.sublistView(h).getUint32(4);
+      if (size > length - at - 8) break;
+      if ((id == 'NAME' || id == 'AUTH') && size <= _maxList) {
+        final text = wavText(raf.readSync(size));
+        if (id == 'NAME') title = text;
+        if (id == 'AUTH') artist = text;
+      } else if (id == 'ID3 ' || id == 'id3 ') {
+        hasId3 = true;
+      }
+      at += 8 + size + (size & 1);
     }
+    return WavTags(title: title, artist: artist, hasId3: hasId3);
+  } on FileSystemException {
+    return null;
+  } finally {
+    raf?.closeSync();
   }
-  return text;
 }
