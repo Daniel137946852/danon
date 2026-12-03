@@ -30,6 +30,10 @@
     ],
     "fixed": [
       {
+        "title": "WAV titles and lengths",
+        "text": "Some WAV files showed unreadable titles (Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, and a queue saved earlier is put right."
+      },
+      {
         "title": "No more crash on quitting",
         "text": "\"Quit Danon\" and the restart of an update ended in a silent crash of the closing program. It now closes properly. (Updating from 3.2.0 still ends that way one last time; nothing is lost.)"
       },
