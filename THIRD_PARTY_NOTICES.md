@@ -26,9 +26,6 @@ listed below, which remain under their own licenses.
 | [flutter_svg](https://pub.dev/packages/flutter_svg) | Icons | MIT |
 | [qr_flutter](https://pub.dev/packages/qr_flutter) | Sign-in QR codes | BSD 3-Clause |
 | [audio_metadata_reader](https://pub.dev/packages/audio_metadata_reader) | Reading tags of local music | MIT |
-| [auto_updater](https://pub.dev/packages/auto_updater) | Automatic updates | MIT |
-| [Sparkle](https://sparkle-project.org) (macOS) | Automatic updates | MIT |
-| [WinSparkle](https://winsparkle.org) (Windows) | Automatic updates | MIT |
 
 The full dependency list with exact versions is in [pubspec.lock](pubspec.lock).
 

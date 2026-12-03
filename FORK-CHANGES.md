@@ -20,6 +20,19 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
 - `lib/updater.dart`: update checks look at this repository's releases
   (`Daniel137946852/danon`) instead of upstream's. The user agent is `Danon/<version>`.
 
+## Removed: Sparkle / WinSparkle
+
+Upstream's other updater (package `auto_updater`) is only used by builds made with
+`--dart-define=YPM_SPARKLE=true`. Danon never builds with it, so `WinSparkle.dll` was shipped
+and loaded into the program for nothing.
+
+- `pubspec.yaml`, `pubspec.lock`, the generated plugin registrants, `lib/updater.dart`,
+  `lib/whatsnew/ui/whats_new_pill.dart`, `THIRD_PARTY_NOTICES*.md`: the dependency is gone.
+  `windows/CMakeLists.txt`: so is the ARM64 work-around that only concerned it.
+- `lib/update/install.dart`: an update only touches the files of the new package, so the two
+  DLLs left by an earlier Danon are deleted 20 s after start (never in a folder that also
+  holds `YesPlayMusic.exe`).
+
 ## Name and identity
 
 - Application name is **Danon**: window title, About page, executable
@@ -31,7 +44,10 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
   `windows/runner/window_frame.cpp` and `AppState.supportDir()` must stay in sync.
 - Application icon is the Danon logo: `assets/app_icon.png` (About page, notification
   icon) and `windows/runner/resources/app_icon.ico` (executable, window, taskbar and
-  tray; sizes 16 to 256). The macOS and Linux icons are still upstream's.
+  tray; sizes 16 to 256), both re-compressed without any change to their pixels. The macOS
+  and Linux icons are still upstream's.
+- `windows/runner/Runner.rc`: the publisher in the file properties is `Danon`; upstream's
+  copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
 
 ## Added: audio quality analysis
@@ -45,9 +61,10 @@ file. Nothing leaves the computer.
   (Sillon's `engine.js`): `fft`, `analysis`, `verdict`, `container` (file headers), `wav`,
   `wav_file`, `mpv_decode` (decoding through the libmpv the app already ships, in its own
   mpv instance), `worker` (one file, in an isolate), `store` (results in
-  `%APPDATA%\Danon\quality`, atomic writes, backup, a damaged index is set aside), `service`
-  (background queue that follows the local library), `ui/` (badge, detail dialog,
-  spectrogram, Lab page).
+  `%APPDATA%\Danon\quality`, atomic writes one after another, spaced out for a big library,
+  backup, a damaged index is set aside), `service` (background queue that follows the local
+  library), `ui/` (badge, detail dialog, spectrogram, Lab page). Decoded audio is measured
+  while it is read from disk, block by block, so a track is never whole in memory.
 - `lib/pages/album.dart`, `lib/pages/library.dart`: a quality badge on analysed local tracks
   (nothing is shown for tracks from other sources or not analysed yet).
 - `lib/pages/settings.dart`: a new Settings tab, "Audio quality" (the Lab).
@@ -141,8 +158,8 @@ draft release.
 ## Added: one-click update (Windows)
 
 When a newer Danon is published, "Update now" (Settings > What's New) downloads it, installs it
-over the running program and restarts. Upstream's installer-based updater (WinSparkle) is not
-used: Danon is a portable folder.
+over the running program and restarts. It replaces upstream's installer-based updater
+(WinSparkle, removed): Danon is a portable folder.
 
 - What leaves the computer, and only after the click: the download of the release's zip and
   `.sha256` files from `github.com`, which redirects to `*.githubusercontent.com`. No
@@ -225,6 +242,7 @@ does.
   SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
   release" ticked, also creates a DRAFT release (the tag is created when the draft is
   published; the run that this tag starts makes no second draft). No secrets, no signing.
+  The zip is compressed with Deflate's strongest setting.
 - `README.md`: a short "Danon" section at the top says what Danon is and where to download
   it; the rest is upstream's README, unchanged (its download table and badges describe the
   original project).

@@ -23,10 +23,6 @@ YesPlayMusic 按 GNU 通用公共许可证第 3 版发布（见 [LICENSE](LICENS
 | [flutter_svg](https://pub.dev/packages/flutter_svg) | 图标 | MIT |
 | [qr_flutter](https://pub.dev/packages/qr_flutter) | 登录二维码 | BSD 3-Clause |
 | [audio_metadata_reader](https://pub.dev/packages/audio_metadata_reader) | 读取本地音乐标签 | MIT |
-| [auto_updater](https://pub.dev/packages/auto_updater) | 自动更新 | MIT |
-| [Sparkle](https://sparkle-project.org)（macOS） | 自动更新 | MIT |
-| [WinSparkle](https://winsparkle.org)（Windows） | 自动更新 | MIT |
-
 完整的依赖列表及确切版本见 [pubspec.lock](pubspec.lock)。
 
 ## 商标
