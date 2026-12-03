@@ -57,19 +57,44 @@ file. Nothing leaves the computer.
   decoded audio). `test/app/plugin_ui_host_test.dart`: one flaky upstream test now waits
   for its dialog instead of racing the plugin runtime.
 
+One pass goes beyond Sillon's engine: when the average spectrum shows no lowpass, the median
+over time is looked at too. Short bursts (the harmonics of a clipped, very loud master, for
+instance) can blur a wall that the track shows nearly all the time. It only counts when it is
+unmistakable (a 20 dB drop, 30 dB between both sides, under 19.3 kHz) and the verdict is then
+"Suspect lossless", never "Fake". Measures carry a version number: tracks measured by an
+older one are analysed again.
+
+## Added: likes and playlists for local files
+
+Upstream has the screens (hearts, "Add to playlist", playlist cards and pages, rename,
+delete, reorder) but only plugin sources can keep them: for local files a heart was forgotten
+at the next start and there were no playlists. The local source now offers them, with the
+upstream screens unchanged.
+
+- `lib/local_lists/store.dart` (new, pure Dart): `%APPDATA%\Danon\local-library.json`, atomic
+  writes, a `.bak` refreshed at most every six hours, an unreadable file set aside as
+  `.corrupt-<date>`, nothing changed when saving fails. A track is kept by path and size.
+- `lib/music/local/local_source.dart`: the like and playlist operations. Liked songs also show
+  up as a fixed "Liked Songs" playlist. Files that are away (disconnected drive) keep their
+  places and are only left out of what is shown.
+- `lib/state.dart`: loads the likes at startup and refreshes the pages after changes.
+- Backup, restore and moved files carry and follow them (below). Nothing leaves the computer.
+- `test/local_lists/`, `tool/local_lists_check.dart`.
+
 ## Added: backup, restore and moved files
 
 A complete backup of the library as one `.zip`, a restore that never leaves the data half
 replaced, and a way to find music again after it was moved. Nothing leaves the computer.
 
-- `lib/backup/` (new, pure Dart): `create` (the zip: settings, search history, audio quality
-  analyses and spectrograms, optionally plugins and their data, optionally the music with
-  lyrics and covers; written as `.part`, read back, then renamed), `restore` (step 1 reads
+- `lib/backup/` (new, pure Dart): `create` (the zip: settings, search history, likes and
+  playlists of local files, audio quality analyses and spectrograms, optionally plugins and
+  their data, optionally the music with lyrics and covers; written as `.part`, read back, then
+  renamed), `restore` (step 1 reads
   the whole archive, checks every name, writes the music where the person chose and stages
   the data in `restore-pending/`, touching nothing of the current data; step 2 swaps the
   staged data in at the next start, keeps the replaced data in `before-restore-<date>/`,
   and undoes the moves already done if one fails), `relink` (finds moved files by name and
-  size, never guesses between equals; analyses follow the files), `jobs` (runs the long
+  size, never guesses between equals; analyses, likes and playlist places follow), `jobs` (runs the long
   work in an isolate with progress and cancel), `manifest`, `common`, `ui/backup_tab`.
 - `lib/main.dart`: applies a waiting restore first thing at startup, before the data is read.
 - `lib/pages/settings.dart`: a new Settings tab, "Backup".
@@ -93,8 +118,8 @@ a newer Danon is published. Nothing is downloaded before the person asks for it.
   "Update x.y.z" and "What's New" with a dot until read).
 - `assets/changelog.json` (new): the notes. The tests require an entry for the app version
   and that it is the newest one.
-- `lib/version.dart`, `pubspec.yaml`: version 3.2.0, Danon's own numbering (its first
-  release, built on YesPlayMusic 3.1.1).
+- `lib/version.dart`, `pubspec.yaml`: Danon's own numbering (3.2.0 was its first release,
+  built on YesPlayMusic 3.1.1).
 - `lib/updater.dart`: keeps the release text, date and files for the notice, and refuses a
   release page that is not on github.com. `DANON_UPDATE_API` (tests only) replaces GitHub's
   address by a fake server on the same computer; any other address is ignored. The check
@@ -189,7 +214,7 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
   `flutter test`, builds the Windows x64 release and publishes a portable zip with its
   SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
   release" ticked, also creates a DRAFT release (the tag is created when the draft is
-  published). No secrets, no signing.
+  published; the run that this tag starts makes no second draft). No secrets, no signing.
 - `README.md`: a short "Danon" section at the top says what Danon is and where to download
   it; the rest is upstream's README, unchanged (its download table and badges describe the
   original project).
