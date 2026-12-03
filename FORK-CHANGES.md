@@ -119,6 +119,8 @@ replaced, and a way to find music again after it was moved. Nothing leaves the c
 - `lib/pages/settings.dart`: a new Settings tab, "Backup".
 - `lib/quality/service.dart`, `lib/quality/store.dart`: analyses can be moved to a file's new
   path (and its spectrogram renamed) or forgotten.
+- Small data files (a big library has thousands of analysis files) are read and written in
+  one call each, and restored ones go straight into the staging folder.
 - `test/backup/`, `tool/backup_check.dart`: round trips on a fake library (accents, emoji,
   4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
   `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
