@@ -225,6 +225,8 @@ class QualityAnalysis {
     required this.clipPerMin,
     required this.monoFake,
     required this.bits,
+    this.hiddenCutoffHz,
+    this.hiddenDropDb,
   });
 
   /// Rebuilds the measures saved by [toJson] (no spectrogram).
@@ -263,6 +265,8 @@ class QualityAnalysis {
       clipPerMin: d('clipPerMin'),
       monoFake: j['monoFake'] == true,
       bits: BitDepthInfo.fromJson((j['bits'] as Map).cast<String, Object?>()),
+      hiddenCutoffHz: dn('hiddenCutoffHz'),
+      hiddenDropDb: dn('hiddenDropDb'),
     );
   }
 
@@ -309,6 +313,18 @@ class QualityAnalysis {
   final bool monoFake;
   final BitDepthInfo bits;
 
+  /// FORK CHANGE (Danon): a sharp lowpass that only the typical (median) spectrum shows,
+  /// because short bursts above it blur the average one; null otherwise. Sillon's engine
+  /// has no such pass.
+  final double? hiddenCutoffHz;
+
+  /// How far the typical spectrum drops there.
+  final double? hiddenDropDb;
+
+  /// The lowpass a verdict rests on, if any.
+  double? get judgedCutoffHz =>
+      cutoffOk && cutoffHz != null && cutoffHz! < 0.92 * nyquist ? cutoffHz : hiddenCutoffHz;
+
   /// The measures, without the spectrogram or the average spectrum.
   Map<String, Object?> toJson() => {
     'v': version,
@@ -336,11 +352,39 @@ class QualityAnalysis {
     'clipPerMin': clipPerMin,
     'monoFake': monoFake,
     'bits': bits.toJson(),
+    if (hiddenCutoffHz != null) 'hiddenCutoffHz': hiddenCutoffHz,
+    if (hiddenDropDb != null) 'hiddenDropDb': hiddenDropDb,
   };
 }
 
-/// Current format version of [QualityAnalysis].
-const int qualityAnalysisVersion = 1;
+/// Current format version of [QualityAnalysis]. Tracks measured by an older version are
+/// analysed again. 2: [QualityAnalysis.hiddenCutoffHz].
+const int qualityAnalysisVersion = 2;
+
+/// The typical spectrum must show an unmistakable wall before it counts: both limits are
+/// well above those of the average spectrum.
+const double _hiddenMinDropDb = 20;
+const double _hiddenMinStepDb = 30;
+
+/// Above this, a wall is as likely to be a mastering filter as a lossy encoder.
+const double _hiddenMaxHz = 19300;
+
+/// Fewest loud frames for a median to mean anything.
+const int _hiddenMinFrames = 20;
+
+/// The value in the middle of each bin over time: short bursts do not move it.
+Float64List _medianSpectrum(List<Float32List> frames, int bins) {
+  final out = Float64List(bins);
+  final column = Float32List(frames.length);
+  for (var k = 0; k < bins; k++) {
+    for (var i = 0; i < frames.length; i++) {
+      column[i] = frames[i][k];
+    }
+    column.sort();
+    out[k] = column[column.length >> 1];
+  }
+  return out;
+}
 
 /// Analyses decoded audio.
 ///
@@ -469,6 +513,7 @@ QualityAnalysis analyzePcm(
     grp[r] = (r * (half + 1)) ~/ rows;
   }
   var active = 0;
+  final loudFrames = <Float32List>[]; // FORK CHANGE: for the median spectrum
   for (var t = 0; t < frames; t++) {
     final s0 = len > n ? (t * (len - n)) ~/ (frames - 1) : 0;
     var fr = 0.0;
@@ -493,7 +538,10 @@ QualityAnalysis analyzePcm(
       if (act) pAct[k] += p;
       dbF[k] = 10 * log10(p + 1e-14);
     }
-    if (act) active++;
+    if (act) {
+      active++;
+      loudFrames.add(Float32List.fromList(dbF));
+    }
     for (var r = 0; r < rows; r++) {
       var sum = 0.0;
       var cnt = 0;
@@ -526,13 +574,22 @@ QualityAnalysis analyzePcm(
     }
     avg[r] = sum / c;
   }
-  final cut = detectCutoff(
-    avgDb,
-    sampleRate,
-    n,
-    checkBits ? -129.4 + (16 - declared) * 6.02 + 12 : null,
-  );
+  final absThr = checkBits ? -129.4 + (16 - declared) * 6.02 + 12 : null;
+  final cut = detectCutoff(avgDb, sampleRate, n, absThr);
+  // FORK CHANGE: when the average shows no wall, look for one hidden by short bursts.
+  CutoffResult? hidden;
+  if (!cut.ok && loudFrames.length >= _hiddenMinFrames) {
+    final m = detectCutoff(_medianSpectrum(loudFrames, half + 1), sampleRate, n, absThr);
+    if (m.ok &&
+        m.cutoffHz! < _hiddenMaxHz &&
+        m.cliffDb >= _hiddenMinDropDb &&
+        m.plateauDb! - m.aboveDb! >= _hiddenMinStepDb) {
+      hidden = m;
+    }
+  }
   return QualityAnalysis(
+    hiddenCutoffHz: hidden?.cutoffHz,
+    hiddenDropDb: hidden?.cliffDb,
     version: qualityAnalysisVersion,
     sampleRate: sampleRate,
     nyquist: nyq,
