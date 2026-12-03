@@ -31,7 +31,7 @@
     "fixed": [
       {
         "title": "WAV titles and lengths",
-        "text": "Some WAV files showed unreadable titles (Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, and a queue saved earlier is put right."
+        "text": "Some WAV files showed unreadable titles (accents, Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, so do accented AIFF names, and a queue saved earlier is put right."
       },
       {
         "title": "No more crash on quitting",
