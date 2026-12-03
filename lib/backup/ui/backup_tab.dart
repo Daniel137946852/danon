@@ -475,7 +475,8 @@ class _BackupTabState extends State<BackupTab> {
                         label: 'Create backup…',
                         kind: BtnKind.primary,
                         icon: 'download',
-                        onTap: busy ? null : _backup,
+                        enabled: !busy,
+                        onTap: _backup,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -526,7 +527,7 @@ class _BackupTabState extends State<BackupTab> {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        Btn(label: 'Cancel it', onTap: busy ? null : _cancelRestore),
+                        Btn(label: 'Cancel it', enabled: !busy, onTap: _cancelRestore),
                         const SizedBox(width: 10),
                         Btn(label: 'Quit Danon', kind: BtnKind.primary, onTap: _quit),
                       ],
@@ -541,7 +542,8 @@ class _BackupTabState extends State<BackupTab> {
                       Btn(
                         label: 'Restore from backup…',
                         icon: 'folder',
-                        onTap: busy ? null : _restore,
+                        enabled: !busy,
+                        onTap: _restore,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -591,7 +593,7 @@ class _BackupTabState extends State<BackupTab> {
                             lines: null,
                           ),
                         ),
-                        Btn(label: 'Delete it', onTap: busy ? null : _deletePrevious),
+                        Btn(label: 'Delete it', enabled: !busy, onTap: _deletePrevious),
                       ],
                     ),
                   ),
@@ -610,7 +612,7 @@ class _BackupTabState extends State<BackupTab> {
                       : missing.isEmpty
                       ? 'Every analysed file is where it was'
                       : '${_plural(missing.length, 'analysed track')} can no longer be found',
-                  Btn(label: 'Check again', onTap: busy || _checking ? null : _checkMissing),
+                  Btn(label: 'Check again', enabled: !busy && !_checking, onTap: _checkMissing),
                   hint:
                       'After moving your music to another drive or computer, point Danon at its new place: '
                       'files are recognised by name and size, and their analyses follow them instead of being measured again.',
@@ -641,12 +643,14 @@ class _BackupTabState extends State<BackupTab> {
                       Btn(
                         label: 'Find them in a folder…',
                         icon: 'folder',
-                        onTap: busy || missing == null || missing.isEmpty ? null : _relink,
+                        enabled: !busy && missing != null && missing.isNotEmpty,
+                        onTap: _relink,
                       ),
                       const SizedBox(width: 10),
                       Btn(
                         label: 'Forget them',
-                        onTap: busy || missing == null || missing.isEmpty ? null : _forget,
+                        enabled: !busy && missing != null && missing.isNotEmpty,
+                        onTap: _forget,
                       ),
                     ],
                   ),

@@ -110,7 +110,8 @@ class _QualityLabTabState extends State<QualityLabTab> {
                           Btn(
                             label: 'Analyze everything again',
                             size: BtnSize.m,
-                            onTap: s.total == 0 ? null : q.analyzeEverything,
+                            enabled: s.total > 0,
+                            onTap: q.analyzeEverything,
                           ),
                           if (s.failed > 0) ...[
                             const SizedBox(width: 10),
@@ -281,10 +282,20 @@ class _QualityLabTabState extends State<QualityLabTab> {
     Widget right;
     if (v != null) {
       final a = rec!.analysis!;
+      // For a file judged on its lowpass, the frequency that matters is the cut, not the
+      // highest sound still measured above it.
+      final judgedOnCut =
+          (v.flags['lossyOrigin'] == true || v.flags['reencoded'] == true) && a.cutoffOk && a.cutoffHz != null;
       right = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          tx(formatKhz(a.bandwidthHz), 12, w: w500, c: P.faint, tnum: true),
+          tx(
+            judgedOnCut ? 'cut at ${formatKhz(a.cutoffHz!)}' : formatKhz(a.bandwidthHz),
+            12,
+            w: w500,
+            c: P.faint,
+            tnum: true,
+          ),
           const SizedBox(width: 12),
           QualityPill(label: v.shortLabel, color: qualityColor(v.level)),
         ],

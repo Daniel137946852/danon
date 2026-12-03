@@ -11,6 +11,7 @@ import '../../quality/ui/quality_visuals.dart';
 import '../../quality/verdict.dart';
 import '../../theme.dart';
 import '../../ui.dart';
+import '../../update/service.dart';
 import '../../updater.dart';
 import '../../version.dart';
 import '../changelog.dart';
@@ -48,7 +49,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 1048),
       child: ListenableBuilder(
-        listenable: Listenable.merge([s, u]),
+        listenable: Listenable.merge([s, u, SelfUpdate.instance]),
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -85,9 +86,15 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
   // ───────── update check ─────────
 
   Widget _updates(AppLocalizations l, Updater u) {
+    final self = SelfUpdate.instance;
     final newer = u.latest;
     final published = isoDay(u.latestPublished);
     final status = u.statusText(l);
+    final release = u.latestRelease;
+    final package = self.packageFor(release);
+    // One click is offered only when the release can be checked and this copy can be replaced.
+    final oneClick = newer != null && package != null && self.blocked == null;
+    final working = self.phase != UpdatePhase.idle;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -130,7 +137,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                               if (newer == null && status.isNotEmpty) status,
                               if (newer == null && status.isEmpty)
                                 u.autoCheck
-                                    ? 'Danon looks for a newer version once a day. Nothing is downloaded or installed for you.'
+                                    ? 'Danon looks for a newer version once a day. Nothing is downloaded until you ask for it.'
                                     : 'Automatic checks are off (Settings → About).',
                             ].join(' '),
                             12,
@@ -143,7 +150,17 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    if (newer != null)
+                    if (oneClick) ...[
+                      Btn(label: 'Release page', onTap: u.openDownload),
+                      const SizedBox(width: 10),
+                      Btn(
+                        label: self.phase == UpdatePhase.failed ? 'Try again' : 'Update now',
+                        icon: 'download',
+                        kind: BtnKind.primary,
+                        enabled: !self.busy,
+                        onTap: () => self.start(release!),
+                      ),
+                    ] else if (newer != null)
                       Btn(
                         label: l.aboutDownloadVersion(newer),
                         kind: BtnKind.primary,
@@ -152,25 +169,37 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                     else
                       Btn(
                         label: u.checking ? l.aboutChecking : l.aboutCheckUpdate,
-                        onTap: u.checking ? null : () => u.check(manual: true),
+                        enabled: !u.checking && !self.busy,
+                        onTap: () => u.check(manual: true),
                       ),
                   ],
                 ),
               ),
-              if (newer != null) ...[
+              if (working) ...[
                 Container(height: 1, color: P.line),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: tx(
-                    'To update: download the new version, close Danon, and unzip it over the old one '
-                    '(or anywhere). Your library, settings and analyses stay where they are.',
-                    12,
-                    w: w500,
-                    c: P.muted,
-                    lines: null,
-                    h: 1.45,
+                _updating(self),
+              ],
+              if (newer != null) ...[
+                if (!working) ...[
+                  Container(height: 1, color: P.line),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: tx(
+                      oneClick
+                          ? 'Update now downloads Danon $newer from GitHub (${_megabytes(package.size)}), '
+                                'checks it against its published SHA-256, replaces the program files and restarts Danon. '
+                                'Your library, settings and analyses stay where they are.'
+                          : '${self.blocked ?? 'This release cannot be installed from inside the app.'} '
+                                'To update: download the new version, close Danon, and unzip it over the old one '
+                                '(or anywhere). Your library, settings and analyses stay where they are.',
+                      12,
+                      w: w500,
+                      c: P.muted,
+                      lines: null,
+                      h: 1.45,
+                    ),
                   ),
-                ),
+                ],
                 if (u.latestNotes.isNotEmpty) ...[
                   Container(height: 1, color: P.line),
                   Padding(
@@ -195,6 +224,59 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
           ),
         ),
       ],
+    );
+  }
+
+  static String _megabytes(int bytes) => '${(bytes / (1 << 20)).toStringAsFixed(1)} MB';
+
+  /// What the one-click update is doing, or why it stopped.
+  Widget _updating(SelfUpdate self) {
+    final failed = self.phase == UpdatePhase.failed;
+    final text = switch (self.phase) {
+      UpdatePhase.downloading => 'Downloading: ${_megabytes(self.received)} of ${_megabytes(self.total)}',
+      UpdatePhase.installing => 'Checking and installing…',
+      UpdatePhase.restarting => 'Restarting Danon…',
+      UpdatePhase.failed => self.error ?? 'The update failed.',
+      UpdatePhase.idle => '',
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tx(
+                  text,
+                  13,
+                  w: w600,
+                  c: failed ? qualityColor(VerdictLevel.warn) : P.muted,
+                  lines: null,
+                  h: 1.45,
+                  tnum: true,
+                ),
+                if (self.phase == UpdatePhase.downloading && self.total > 0) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 4,
+                    decoration: squircle(2, color: P.raised),
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: (self.received / self.total).clamp(0.0, 1.0),
+                      child: Container(decoration: squircle(2, color: accent)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (self.phase == UpdatePhase.downloading) ...[
+            const SizedBox(width: 16),
+            Btn(label: 'Cancel', size: BtnSize.s, onTap: self.cancel),
+          ],
+        ],
+      ),
     );
   }
 

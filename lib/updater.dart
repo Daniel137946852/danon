@@ -18,18 +18,22 @@ import 'l10n/l10n.dart';
 import 'net/proxy.dart';
 import 'state.dart';
 import 'system.dart';
+import 'update/common.dart';
 import 'version.dart';
 import 'whatsnew/release.dart';
 
 // FORK CHANGE: upstream uses 'qier222/YesPlayMusic'. Pointing at the original project
 // would offer its releases (without this fork's additions) as "updates".
-const _repo = 'Daniel137946852/danon';
+const _repo = updateRepo;
 
 // FORK CHANGE: for tests only, DANON_UPDATE_API gives the full address of a "latest
-// release" answer (for instance a local fake server) instead of GitHub's.
-String get _latestApi =>
-    Platform.environment['DANON_UPDATE_API'] ??
-    'https://api.github.com/repos/$_repo/releases/latest';
+// release" answer from a fake server on this computer. Any other address is ignored.
+Uri? get _testApi {
+  final u = Uri.tryParse(Platform.environment['DANON_UPDATE_API'] ?? '');
+  return u != null && isLoopbackUrl(u) ? u : null;
+}
+
+Uri get _latestApi => _testApi ?? Uri.parse('https://api.github.com/repos/$_repo/releases/latest');
 const _sparkle = bool.fromEnvironment('YPM_SPARKLE');
 
 /// Intel and Windows ARM64 use separate feeds; Apple Silicon and Windows x64
@@ -61,6 +65,12 @@ class Updater extends ChangeNotifier {
   /// FORK CHANGE: the text and date of that release, shown in "What's New". Plain text.
   String latestNotes = '';
   String latestPublished = '';
+
+  /// FORK CHANGE: the whole answer for that release, for the one-click update.
+  LatestRelease? latestRelease;
+
+  /// FORK CHANGE: true when the tests' fake release server on this computer is used.
+  static bool get testing => _testApi != null;
   bool checking = false;
 
   /// Result of the last manual check, shown on the settings page.
@@ -137,10 +147,12 @@ class Updater extends ChangeNotifier {
         latestPage = r.page;
         latestNotes = r.notes;
         latestPublished = r.published;
+        latestRelease = r;
         _statusKind = 'new';
         _statusVer = r.version;
       } else {
         latest = latestPage = null;
+        latestRelease = null;
         latestNotes = latestPublished = '';
         _statusKind = 'upToDate';
       }
@@ -164,7 +176,7 @@ class Updater extends ChangeNotifier {
       ..userAgent = 'Danon/$appVersion';
     if (proxy != null) http.findProxy = proxy.findProxy;
     try {
-      final req = await http.getUrl(Uri.parse(_latestApi));
+      final req = await http.getUrl(_latestApi);
       req.headers.set('Accept', 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 30));
       if (res.statusCode == 404) return null; // never released yet
@@ -180,7 +192,7 @@ class Updater extends ChangeNotifier {
       return parseLatestRelease(
         j,
         fallbackPage: releasesPage,
-        allowAnyHost: Platform.environment.containsKey('DANON_UPDATE_API'),
+        allowAnyHost: testing,
       );
     } finally {
       http.close(force: true);

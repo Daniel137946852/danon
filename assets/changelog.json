@@ -1,8 +1,8 @@
 [
   {
     "version": "3.2.0",
-    "date": "2026-12-02",
-    "summary": "The first Danon release, built on YesPlayMusic 3.1.1: it tells you what your music files really contain, and it can back up and restore your library.",
+    "date": "2026-12-03",
+    "summary": "The first Danon release, built on YesPlayMusic 3.1.1: it tells you what your music files really contain, it can back up and restore your library, and it updates itself in one click.",
     "new": [
       {
         "title": "Real audio quality analysis",
@@ -25,8 +25,8 @@
         "jump": { "label": "Settings", "path": "/settings/general" }
       },
       {
-        "title": "What's New and update notices",
-        "text": "This page, a dot on the What's New button until you have read it, and a notice when a newer Danon is published. Nothing is downloaded or installed for you.",
+        "title": "What's New and one-click updates",
+        "text": "This page, a dot on the What's New button until you have read it, and a notice when a newer Danon is published. Click Update now: Danon downloads it from GitHub, checks it, replaces its files and restarts. Nothing is downloaded before your click.",
         "jump": { "label": "What's New", "path": "/settings/whatsNew" }
       }
     ],

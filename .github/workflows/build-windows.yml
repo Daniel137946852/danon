@@ -134,8 +134,9 @@ jobs:
           cp notes/release-notes.md notes.md
           cat >> notes.md <<'EOF'
 
-          To update: download the portable zip below, close Danon, and unzip it over the
-          old one (or anywhere). Your library, settings and analyses stay in `%APPDATA%\Danon`.
+          To update: in Danon, Settings > What's New > "Update now". Or download the portable
+          zip below, close Danon, and unzip it over the old one (or anywhere). Your library,
+          settings and analyses stay in `%APPDATA%\Danon`.
 
           Danon, Windows x64, portable. Unzip anywhere and run `Danon.exe`.
 

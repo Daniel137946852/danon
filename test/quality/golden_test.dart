@@ -15,6 +15,10 @@ void main() {
     expect(errors.take(20).toList(), isEmpty, reason: '${errors.length} mismatches');
   });
 
+  test("where Danon's wording differs from it", () {
+    expect(checkDanonWording(), isEmpty);
+  });
+
   group('analyzePcm matches the JavaScript engine on demo signals', () {
     final synth = synthMusic(1 << 19, 44100, 4242);
     for (final kind in ['full', 'lp16', 'fake24', 'up88', 'hires']) {
