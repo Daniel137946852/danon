@@ -1,4 +1,4 @@
-// Danon: likes and playlists of local files. Pure Dart (no Flutter imports).
+// Danon: likes, saved albums and playlists of local files. Pure Dart (no Flutter imports).
 //
 // YesPlayMusic has the screens for liked songs and playlists, but only streaming plugins can
 // keep them: for local files nothing was saved. They live in `<support dir>/local-library.json`.
@@ -94,15 +94,19 @@ List<ListedTrack> _tracks(Object? list) {
 
 /// The content of the file.
 class LocalListsData {
-  LocalListsData({List<ListedTrack>? liked, List<LocalPlaylist>? playlists})
+  LocalListsData({List<ListedTrack>? liked, List<LocalPlaylist>? playlists, List<String>? albums})
     : liked = liked ?? <ListedTrack>[],
-      playlists = playlists ?? <LocalPlaylist>[];
+      playlists = playlists ?? <LocalPlaylist>[],
+      albums = albums ?? <String>[];
 
   /// Newest first.
   final List<ListedTrack> liked;
 
   /// Newest first.
   final List<LocalPlaylist> playlists;
+
+  /// Ids of the saved albums. They are made from the tags, so moving files keeps them.
+  final List<String> albums;
 
   /// Throws [FormatException] when [text] is not a list file this version understands.
   static LocalListsData decode(String text) {
@@ -111,12 +115,18 @@ class LocalListsData {
       throw const FormatException('Unknown likes and playlists format');
     }
     final ids = <String>{};
+    final saved = j['albums'];
     return LocalListsData(
       liked: _tracks(j['liked']),
       playlists: [
         for (final x in j['playlists'] as List)
           if (LocalPlaylist.fromJson(x) case final p? when ids.add(p.id)) p,
       ],
+      albums: <String>{
+        if (saved is List)
+          for (final x in saved)
+            if (x is String && x.isNotEmpty) x,
+      }.toList(),
     );
   }
 
@@ -124,6 +134,7 @@ class LocalListsData {
     'version': localListsVersion,
     'liked': [for (final t in liked) t.toJson()],
     'playlists': [for (final p in playlists) p.toJson()],
+    'albums': albums,
   });
 
   /// Every file mentioned, with its size (0 when unknown).
@@ -299,6 +310,19 @@ class LocalLists {
       d.liked.insert(0, ListedTrack(trackPath, size: size, addedMs: _clock().millisecondsSinceEpoch));
     } else if (!on && i >= 0) {
       d.liked.removeAt(i);
+    }
+  });
+
+  // ───── saved albums ─────
+
+  List<String> get savedAlbums => List.unmodifiable(_load().albums);
+
+  void setAlbumSaved(String id, bool on) => _edit((d) {
+    final has = d.albums.contains(id);
+    if (on && !has) {
+      d.albums.add(id);
+    } else if (!on && has) {
+      d.albums.remove(id);
     }
   });
 
