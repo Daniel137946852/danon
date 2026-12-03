@@ -23,9 +23,12 @@ class QualityLabTab extends StatefulWidget {
 }
 
 class _LabRow {
-  const _LabRow(this.entry, this.record);
+  _LabRow(this.entry, this.record) : title = entry.title.toLowerCase();
   final LocalEntry entry;
   final QualityRecord? record;
+
+  /// For sorting: lowered once, not at every comparison of a big library.
+  final String title;
 }
 
 class _QualityLabTabState extends State<QualityLabTab> {
@@ -68,7 +71,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
     ];
     rows.sort((a, b) {
       final c = _rank(a.record).compareTo(_rank(b.record));
-      return c != 0 ? c : a.entry.title.toLowerCase().compareTo(b.entry.title.toLowerCase());
+      return c != 0 ? c : a.title.compareTo(b.title);
     });
     _cacheVersion = q.version;
     _cacheFilter = _filter;
