@@ -103,6 +103,49 @@ List<ReleaseAsset> _assets(Object? list) {
   ];
 }
 
+/// The release text made readable without a Markdown renderer: heading, quote, bold, code and
+/// link marks are removed, list items get a bullet, `--` after a title becomes a colon, and
+/// lines that were only wrapped in the source are joined again.
+String plainNotes(String markdown) {
+  final heading = RegExp(r'^#{1,6}\s+');
+  final bullet = RegExp(r'^[-*+]\s+');
+  final quote = RegExp(r'^>\s?');
+  final out = <String>[];
+  var open = false; // the next source line may continue the last one
+  for (final raw in markdown.split('\n')) {
+    var line = raw.trim();
+    if (line.isEmpty) {
+      if (out.isNotEmpty && out.last.isNotEmpty) out.add('');
+      open = false;
+      continue;
+    }
+    var starts = true;
+    final isHeading = heading.hasMatch(line);
+    if (isHeading) {
+      line = line.replaceFirst(heading, '');
+    } else if (bullet.hasMatch(line)) {
+      line = '• ${line.replaceFirst(bullet, '')}';
+    } else if (quote.hasMatch(line)) {
+      line = line.replaceFirst(quote, '');
+    } else {
+      starts = false;
+    }
+    if (open && !starts) {
+      out.last = '${out.last} $line';
+    } else {
+      out.add(line);
+    }
+    open = !isHeading;
+  }
+  return out
+      .join('\n')
+      .replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => m[1]!)
+      .replaceAllMapped(RegExp(r'`([^`\n]+)`'), (m) => m[1]!)
+      .replaceAllMapped(RegExp(r'\[([^\]\n]+)\]\([^)\s]+\)'), (m) => m[1]!)
+      .replaceAll(' -- ', ': ')
+      .trim();
+}
+
 /// `2026-12-02` from an ISO date or date-time, or '' when it does not look like one.
 String isoDay(String iso) {
   final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(iso);
