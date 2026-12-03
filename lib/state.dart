@@ -343,9 +343,11 @@ class AppState extends ChangeNotifier {
     p.join(supportDir(), localListsFileName),
   );
 
-  /// Puts the saved likes of local files into [liked].
+  /// Puts the saved likes of local files into [liked], and the saved local albums into
+  /// [savedAlbums].
   void _loadLocalLikes() {
     liked.addAll([for (final t in localLists.liked) 'local:${t.path}']);
+    savedAlbums.addAll(localLists.savedAlbums);
   }
 
   /// The lists were changed from outside the music source (relink, forgotten files): shows
@@ -354,6 +356,7 @@ class AppState extends ChangeNotifier {
     localLists.reload();
     liked.removeWhere((k) => k.startsWith('local:'));
     _likeKnown.removeWhere((k) => k.startsWith('local:'));
+    savedAlbums.removeWhere((id) => !id.startsWith('@'));
     _loadLocalLikes();
     _dropLocalPlaylists();
     _libraries.remove('local');
@@ -5166,6 +5169,16 @@ class AppState extends ChangeNotifier {
           );
           return;
         }
+      }
+    } else {
+      // FORK CHANGE: upstream forgets a saved local album at the next start
+      try {
+        localLists.setAlbumSaved(al.id, on);
+      } on ListsException catch (e) {
+        set(!on);
+        notifyListeners();
+        showToast(e.message);
+        return;
       }
     }
     showToast(on ? L.toastAlbumSaved(al.title) : L.toastAlbumUnsaved);
