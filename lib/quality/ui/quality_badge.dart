@@ -93,7 +93,7 @@ void showQualityDetail(BuildContext context, String path, String title) {
     context,
     title: title,
     width: 760,
-    body: (close) => QualityDetail(path: path),
+    body: (close) => QualityDetail(path: path, title: title),
   );
 }
 
@@ -134,9 +134,10 @@ class _Tile extends StatelessWidget {
 
 /// The content of the detail dialog.
 class QualityDetail extends StatefulWidget {
-  const QualityDetail({super.key, required this.path});
+  const QualityDetail({super.key, required this.path, this.title = ''});
 
   final String path;
+  final String title;
 
   @override
   State<QualityDetail> createState() => _QualityDetailState();
@@ -211,6 +212,9 @@ class _QualityDetailState extends State<QualityDetail> {
     final cutoff = a.cutoffOk && a.cutoffHz != null && a.cutoffHz! < 0.92 * a.nyquist
         ? a.cutoffHz
         : null;
+    // Only the file name, not its folders: a folder called "slowed" says nothing.
+    final fileName = widget.path.split(RegExp(r'[\\/]')).last;
+    final editNote = speedEditNote(v, '${widget.title} $fileName');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -251,6 +255,22 @@ class _QualityDetailState extends State<QualityDetail> {
                 ],
               ),
             ),
+        ],
+        if (editNote != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: squircle(14, color: qualityColor(VerdictLevel.warn).withValues(alpha: 0.14)),
+            child: tx(
+              editNote,
+              13,
+              w: w600,
+              c: qualityColor(VerdictLevel.warn),
+              lines: null,
+              h: 1.45,
+            ),
+          ),
         ],
         const SizedBox(height: 18),
         FutureBuilder<SpectroData?>(
