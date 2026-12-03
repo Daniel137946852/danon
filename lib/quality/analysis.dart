@@ -30,6 +30,41 @@ const int spectroRows = 512;
 const double spectroDbMin = -130;
 const double spectroDbMax = -20;
 
+/// FORK CHANGE (Danon): decoded audio read a block at a time, so a long or
+/// high-resolution track never has to be whole in memory.
+abstract interface class SampleBlocks {
+  int get channels;
+
+  /// Samples per channel.
+  int get length;
+
+  /// Copies samples [start] to [start] + [count] of every channel to the beginning of
+  /// the lists of [into] (one per channel).
+  void read(int start, int count, List<Float32List> into);
+}
+
+/// Audio that is already in memory, one list per channel, all of the same length.
+class MemoryBlocks implements SampleBlocks {
+  const MemoryBlocks(this.data);
+  final List<Float32List> data;
+
+  @override
+  int get channels => data.length;
+
+  @override
+  int get length => data.isEmpty ? 0 : data[0].length;
+
+  @override
+  void read(int start, int count, List<Float32List> into) {
+    for (var c = 0; c < data.length; c++) {
+      into[c].setRange(0, count, data[c], start);
+    }
+  }
+}
+
+/// Samples per block of the first pass over a track.
+const int _passBlock = 1 << 16;
+
 /// Result of the spectral cutoff detection.
 class CutoffResult {
   const CutoffResult({
@@ -386,26 +421,42 @@ Float64List _medianSpectrum(List<Float32List> frames, int bins) {
   return out;
 }
 
-/// Analyses decoded audio.
+/// Analyses decoded audio held in memory: [analyzeBlocks] on [MemoryBlocks].
 ///
-/// [chs] are the channels (all the same length, at least one sample). [declaredBits]
-/// is the bit depth declared by a lossless file (0 for lossy files), [isFloat] says
-/// the samples were floating point (no bit depth check then).
-///
-/// This is CPU heavy (seconds for a long track): run it in an isolate.
+/// [chs] are the channels (all the same length, at least one sample).
 QualityAnalysis analyzePcm(
   List<Float32List> chs,
   int sampleRate, {
   int declaredBits = 0,
   bool isFloat = false,
+}) => analyzeBlocks(
+  MemoryBlocks(chs),
+  sampleRate,
+  declaredBits: declaredBits,
+  isFloat: isFloat,
+);
+
+/// Analyses decoded audio: one pass over every sample, then one short window per column
+/// of the spectrogram.
+///
+/// [audio] holds at least one sample. [declaredBits] is the bit depth declared by a
+/// lossless file (0 for lossy files), [isFloat] says the samples were floating point (no
+/// bit depth check then).
+///
+/// This is CPU heavy (seconds for a long track): run it in an isolate.
+QualityAnalysis analyzeBlocks(
+  SampleBlocks audio,
+  int sampleRate, {
+  int declaredBits = 0,
+  bool isFloat = false,
 }) {
-  if (chs.isEmpty || chs[0].isEmpty) {
+  if (audio.channels == 0 || audio.length == 0) {
     throw ArgumentError('No audio samples to analyse');
   }
   const n = analysisFftSize;
   const half = n ~/ 2;
-  final nch = chs.length;
-  final len = chs[0].length;
+  final nch = audio.channels;
+  final len = audio.length;
   final nyq = sampleRate / 2;
   final declared = declaredBits;
   final checkBits = declared >= 8 && declared <= 32 && !isFloat;
@@ -420,53 +471,60 @@ QualityAnalysis analyzePcm(
   var orBits = 0;
   var nonZero = 0;
   var nonInt = 0;
-  for (var c = 0; c < nch; c++) {
-    final x = chs[c];
-    var runLen = 0;
-    var bi = 0;
-    var bc = 0;
-    for (var i = 0; i < len; i++) {
-      final v = x[i];
-      final a = v < 0 ? -v : v;
-      if (a > peak) peak = a;
-      final q = v * v;
-      sumSq += q;
-      bp[bi] += q;
-      if (++bc == blockLen) {
-        bc = 0;
-        bi++;
-      }
-      if (a >= 0.999) {
-        if (++runLen == 3) clipRuns++;
-      } else {
-        runLen = 0;
-      }
-      if (checkBits && i % stride == 0) {
-        final sv = v * scale;
-        final r = jsRound(sv);
-        if (r != 0) {
-          nonZero++;
-          if ((sv - r).abs() > 0.05) {
-            nonInt++;
-          } else {
-            orBits |= r.abs().toInt();
+  final block = List.generate(nch, (_) => Float32List(_passBlock));
+  final runs = Int32List(nch);
+  // Fake stereo: how far apart the first two channels are, on a sample of the track.
+  final monoStep = math.max(1, len ~/ 400000);
+  var monoAt = 0;
+  var monoDiff = 0.0;
+  var monoCount = 0;
+  for (var start = 0; start < len; start += _passBlock) {
+    final count = math.min(_passBlock, len - start);
+    audio.read(start, count, block);
+    for (var c = 0; c < nch; c++) {
+      final x = block[c];
+      var runLen = runs[c];
+      var bi = start ~/ blockLen;
+      var bc = start % blockLen;
+      for (var i = 0; i < count; i++) {
+        final v = x[i];
+        final a = v < 0 ? -v : v;
+        if (a > peak) peak = a;
+        final q = v * v;
+        sumSq += q;
+        bp[bi] += q;
+        if (++bc == blockLen) {
+          bc = 0;
+          bi++;
+        }
+        if (a >= 0.999) {
+          if (++runLen == 3) clipRuns++;
+        } else {
+          runLen = 0;
+        }
+        if (checkBits && (start + i) % stride == 0) {
+          final sv = v * scale;
+          final r = jsRound(sv);
+          if (r != 0) {
+            nonZero++;
+            if ((sv - r).abs() > 0.05) {
+              nonInt++;
+            } else {
+              orBits |= r.abs().toInt();
+            }
           }
         }
       }
+      runs[c] = runLen;
+    }
+    if (nch >= 2) {
+      for (; monoAt < start + count; monoAt += monoStep) {
+        monoDiff += (block[0][monoAt - start] - block[1][monoAt - start]).abs();
+        monoCount++;
+      }
     }
   }
-
-  var monoFake = false;
-  if (nch >= 2) {
-    var d = 0.0;
-    var cnt = 0;
-    final st = math.max(1, len ~/ 400000);
-    for (var i = 0; i < len; i += st) {
-      d += (chs[0][i] - chs[1][i]).abs();
-      cnt++;
-    }
-    monoFake = d / cnt < 1e-6;
-  }
+  final monoFake = nch >= 2 && monoDiff / monoCount < 1e-6;
 
   final peakDb = 20 * log10(peak + 1e-9);
   final rmsDb = 10 * log10(sumSq / (len * nch) + 1e-14);
@@ -514,15 +572,18 @@ QualityAnalysis analyzePcm(
   }
   var active = 0;
   final loudFrames = <Float32List>[]; // FORK CHANGE: for the median spectrum
+  final window = List.generate(nch, (_) => Float32List(n));
   for (var t = 0; t < frames; t++) {
     final s0 = len > n ? (t * (len - n)) ~/ (frames - 1) : 0;
+    // A track shorter than one window is padded with silence.
+    final have = math.min(n, len - s0);
+    audio.read(s0, have, window);
     var fr = 0.0;
     for (var i = 0; i < n; i++) {
       var v = 0.0;
-      final idx = s0 + i;
-      if (idx < len) {
+      if (i < have) {
         for (var c = 0; c < nch; c++) {
-          v += chs[c][idx];
+          v += window[c][i];
         }
         v /= nch;
       }

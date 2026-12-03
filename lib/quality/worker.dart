@@ -11,7 +11,6 @@ import 'analysis.dart';
 import 'container.dart';
 import 'mpv_decode.dart';
 import 'verdict.dart';
-import 'wav.dart';
 import 'wav_file.dart';
 
 /// Raised when a file cannot be analysed (unreadable, too big, undecodable).
@@ -104,56 +103,55 @@ Future<AnalysisOutcome> analyzeFile(String path, {String? mpvLibrary}) async {
     );
   }
 
-  final PcmAudio pcm;
+  final QualityAnalysis a;
+  Directory? scratch;
+  WavFile? wav;
   try {
     final isPcmWav = info.container == 'WAV' &&
         (info.codec == 'PCM' || info.codec == 'PCM float');
-    if (isPcmWav) {
-      pcm = decodeWavFileSync(path);
-    } else {
+    var source = path;
+    if (!isPcmWav) {
       // A folder of its own, made by the system so its name is unique: several files are
       // analysed at the same time and a shared output file would mix their audio up.
-      final dir = Directory.systemTemp.createTempSync('danon_q_');
-      try {
-        final tmp = '${dir.path}${Platform.pathSeparator}decoded.wav';
-        decodeToFloatWav(path, tmp, library: mpvLibrary);
-        pcm = decodeWavFileSync(tmp);
-      } finally {
-        try {
-          dir.deleteSync(recursive: true);
-        } on FileSystemException {
-          // Antivirus scanners may still hold it: the temp folder gets cleaned later.
-        }
+      scratch = Directory.systemTemp.createTempSync('danon_q_');
+      source = '${scratch.path}${Platform.pathSeparator}decoded.wav';
+      decodeToFloatWav(path, source, library: mpvLibrary);
+    }
+    // Read from disk block by block while it is measured: the whole track is never in memory.
+    wav = WavFile.open(source, maxChannels: info.channels == 1 ? 1 : 2);
+    if (wav.length == 0) {
+      throw const AnalysisException('No audio could be decoded.', decode: true);
+    }
+    // The decoded audio must be about as long as the file says: a much shorter result is a
+    // truncated or wrong decode, and a verdict on it would be wrong.
+    final declared = info.duration;
+    if (declared != null && declared > 2) {
+      final tolerance = declared * 0.1 > 1 ? declared * 0.1 : 1.0;
+      if ((wav.seconds - declared).abs() > tolerance) {
+        throw AnalysisException(
+          'Decoded audio (${wav.seconds.toStringAsFixed(1)} s) does not match the file (${declared.toStringAsFixed(1)} s).',
+          decode: true,
+        );
       }
     }
+    a = analyzeBlocks(
+      wav,
+      wav.sampleRate,
+      declaredBits: info.lossless ? (info.bitDepth ?? 0) : 0,
+      isFloat: info.isFloat,
+    );
   } on DecodeException catch (e) {
     throw AnalysisException(e.message, decode: true);
   } on FormatException catch (e) {
     throw AnalysisException('Decoded audio is not readable: ${e.message}', decode: true);
-  }
-  if (pcm.length == 0) {
-    throw const AnalysisException('No audio could be decoded.', decode: true);
-  }
-  // The decoded audio must be about as long as the file says: a much shorter result is a
-  // truncated or wrong decode, and a verdict on it would be wrong.
-  final declared = info.duration;
-  if (declared != null && declared > 2) {
-    final tolerance = declared * 0.1 > 1 ? declared * 0.1 : 1.0;
-    if ((pcm.seconds - declared).abs() > tolerance) {
-      throw AnalysisException(
-        'Decoded audio (${pcm.seconds.toStringAsFixed(1)} s) does not match the file (${declared.toStringAsFixed(1)} s).',
-        decode: true,
-      );
+  } finally {
+    wav?.close();
+    try {
+      scratch?.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Antivirus scanners may still hold it: the temp folder gets cleaned later.
     }
   }
-
-  final channels = info.channels == 1 ? [pcm.channels[0]] : pcm.channels;
-  final a = analyzePcm(
-    channels,
-    pcm.sampleRate,
-    declaredBits: info.lossless ? (info.bitDepth ?? 0) : 0,
-    isFloat: info.isFloat,
-  );
   final v = judgeTrack(info, a);
   final small = reduceSpectrogram(a.spectro, a.frames, a.rows);
   return AnalysisOutcome(
