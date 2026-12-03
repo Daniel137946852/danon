@@ -6,7 +6,7 @@
     "new": [
       {
         "title": "Likes and playlists for local files",
-        "text": "Hearts are saved, liked songs appear as a \"Liked Songs\" playlist, and \"Add to playlist\" in a track's menu creates and fills your own playlists."
+        "text": "Hearts on songs and albums are saved, liked songs appear as a \"Liked Songs\" playlist, and \"Add to playlist\" in a track's menu creates and fills your own playlists."
       },
       {
         "title": "Backed up with the rest",
@@ -15,6 +15,10 @@
       }
     ],
     "fixed": [
+      {
+        "title": "No more crash on quitting",
+        "text": "\"Quit Danon\" and the restart of an update ended in a silent crash of the closing program. It now closes properly. (Updating from 3.2.0 still ends that way one last time; nothing is lost.)"
+      },
       {
         "title": "A lossy source hidden by loud bursts",
         "text": "Some very loud tracks were called Hi-Res although they stop sharply almost all the time. They are now marked \"Suspect lossless\". Your tracks are analysed once more after this update.",
