@@ -284,13 +284,12 @@ class _QualityLabTabState extends State<QualityLabTab> {
       final a = rec!.analysis!;
       // For a file judged on its lowpass, the frequency that matters is the cut, not the
       // highest sound still measured above it.
-      final judgedOnCut =
-          (v.flags['lossyOrigin'] == true || v.flags['reencoded'] == true) && a.cutoffOk && a.cutoffHz != null;
+      final cutAt = v.flags['lossyOrigin'] == true || v.flags['reencoded'] == true ? a.judgedCutoffHz : null;
       right = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           tx(
-            judgedOnCut ? 'cut at ${formatKhz(a.cutoffHz!)}' : formatKhz(a.bandwidthHz),
+            cutAt != null ? 'cut at ${formatKhz(cutAt)}' : formatKhz(a.bandwidthHz),
             12,
             w: w500,
             c: P.faint,
