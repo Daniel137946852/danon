@@ -19,6 +19,10 @@ void main() {
     expect(checkDanonWording(), isEmpty);
   });
 
+  test('a lowpass hidden behind short bursts is found, and only then', () {
+    expect(checkHiddenWall(), isEmpty);
+  });
+
   group('analyzePcm matches the JavaScript engine on demo signals', () {
     final synth = synthMusic(1 << 19, 44100, 4242);
     for (final kind in ['full', 'lp16', 'fake24', 'up88', 'hires']) {
