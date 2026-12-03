@@ -112,6 +112,52 @@ List<String> checkVerdicts(Json golden) {
   return errors;
 }
 
+/// Where Danon's wording differs from the reference engine's, which the golden file does not
+/// cover: faint content measured above a cutoff, the article before 18 dB, and the note on
+/// slowed-down versions.
+List<String> checkDanonWording() {
+  final errors = <String>[];
+  const info = TrackInfo(container: 'FLAC', lossless: true, codec: 'FLAC', sampleRate: 44100, bitDepth: 16);
+  Verdict judge({required double cut, required double bw, required double cliff}) => judgeTrack(
+    info,
+    _analysisForVerdict({
+      'sr': 44100,
+      'insufficient': false,
+      'cutoffOk': true,
+      'cutoffHz': cut,
+      'cliffDb': cliff,
+      'bandwidthHz': bw,
+      'clipRuns': 0,
+      'clipPerMin': 0,
+      'monoFake': false,
+      'bits': {'declared': 16, 'checked': true, 'unused': 0, 'effective': 16},
+    }),
+  );
+  final above = judge(cut: 18400, bw: 22050, cliff: 18);
+  _equal(errors, 'residue key', above.key, 'fake-lossless');
+  _equal(
+    errors,
+    'residue wording',
+    above.reasons.first,
+    'Abrupt cutoff at 18.4 kHz (an 18 dB drop). Only much weaker content remains above it, up to 22.1 kHz.',
+  );
+  _equal(errors, 'residue: no claim of silence', above.reasons.join().contains('no signal'), false);
+  final empty = judge(cut: 16000, bw: 16400, cliff: 30);
+  _equal(
+    errors,
+    'empty wording',
+    empty.reasons.first,
+    'Abrupt cutoff at 16.0 kHz (a 30 dB drop), then no signal at all up to 22.1 kHz.',
+  );
+  for (final name in ['Song (slowed + reverb)', 'SONG SUPER SLOWED', 'morceau ralenti.flac', 'x slow & reverb']) {
+    _equal(errors, 'note for "$name"', speedEditNote(empty, name) != null, true);
+  }
+  _equal(errors, 'no note on an ordinary title', speedEditNote(empty, 'Slow Dancing in the Dark.flac'), null);
+  final clean = judge(cut: 21500, bw: 22050, cliff: 15);
+  _equal(errors, 'no note without a cut', speedEditNote(clean, 'Song (slowed)'), null);
+  return errors;
+}
+
 /// Builds the demo signal [kind], runs it through a WAV file and the analysis, and
 /// compares the result with the JavaScript engine's.
 List<String> checkDemo(Json golden, String kind, List<Float64List> synth) {
