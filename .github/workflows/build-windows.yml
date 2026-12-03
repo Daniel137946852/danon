@@ -97,7 +97,9 @@ jobs:
           test -f "$BUILD_DIR/Danon.exe"
           mkdir -p dist
           NAME="Danon-${{ steps.v.outputs.version }}-windows-x64-portable"
-          (cd "$BUILD_DIR" && 7z a -tzip "$GITHUB_WORKSPACE/dist/$NAME.zip" .)
+          # Strongest setting of the ordinary zip method (Deflate, which Danon's updater and
+          # Windows both read): a smaller download.
+          (cd "$BUILD_DIR" && 7z a -tzip -mm=Deflate -mx=9 "$GITHUB_WORKSPACE/dist/$NAME.zip" .)
           (cd dist && sha256sum "$NAME.zip" > "$NAME.zip.sha256")
           cat "dist/$NAME.zip.sha256"
           ls -l dist
