@@ -82,8 +82,7 @@ replaced, and a way to find music again after it was moved. Nothing leaves the c
 ## Added: What's New and the update notice
 
 The release notes of each version are shipped inside the program, and a notice appears when
-a newer Danon is published. Nothing is downloaded or installed for the person: the notice
-leads to the release page.
+a newer Danon is published. Nothing is downloaded before the person asks for it.
 
 - `lib/whatsnew/` (new): `changelog` (reads `assets/changelog.json`: summary, New / Changed /
   Fixed, optional "action", "jump to" links; a damaged entry is skipped), `release` (reads
@@ -96,11 +95,11 @@ leads to the release page.
   and that it is the newest one.
 - `lib/version.dart`, `pubspec.yaml`: version 3.2.0, Danon's own numbering (its first
   release, built on YesPlayMusic 3.1.1).
-- `lib/updater.dart`: keeps the release text and date for the notice, and refuses a release
-  page that is not on github.com. `DANON_UPDATE_API` (tests only) replaces GitHub's address
-  by a local fake server. The check itself is unchanged: one request to GitHub's "latest
-  release" shortly after launch then once a day, off when "Check for updates automatically"
-  (Settings > About) is off.
+- `lib/updater.dart`: keeps the release text, date and files for the notice, and refuses a
+  release page that is not on github.com. `DANON_UPDATE_API` (tests only) replaces GitHub's
+  address by a fake server on the same computer; any other address is ignored. The check
+  itself is unchanged: one request to GitHub's "latest release" shortly after launch then once
+  a day, off when "Check for updates automatically" (Settings > About) is off.
 - `lib/shell.dart`, `lib/pages/settings.dart`, `lib/main.dart`: the pills, the tab and loading.
 - `tool/release_notes.dart`, `.github/workflows/build-windows.yml`: the GitHub release text
   is made from `assets/changelog.json` (and the build fails if the version has no entry).
@@ -111,6 +110,37 @@ To release: add the entry to `assets/changelog.json`, raise the version in `pubs
 and `lib/version.dart`, get that on `main`, then either run the workflow from `main` with
 "Create a draft release" ticked or push the tag `v<version>`; finally press Publish on the
 draft release.
+
+## Added: one-click update (Windows)
+
+When a newer Danon is published, "Update now" (Settings > What's New) downloads it, installs it
+over the running program and restarts. Upstream's installer-based updater (WinSparkle) is not
+used: Danon is a portable folder.
+
+- What leaves the computer, and only after the click: the download of the release's zip and
+  `.sha256` files from `github.com`, which redirects to `*.githubusercontent.com`. No
+  identifier is sent; the user agent is `Danon/<version>`.
+- What is accepted: only the file `Danon-<version>-windows-x64-portable.zip` of this
+  repository's releases, with a published SHA-256 (GitHub's digest and/or the `.sha256` file;
+  both must agree), of the announced size. Redirects must stay on GitHub. Every name in the
+  zip is checked before anything is written.
+- How the files are replaced: Windows lets a running program be renamed. New files are copied
+  next to the old ones, then swapped one rename at a time (old file kept as `.danon-old`); if
+  a rename fails everything is renamed back. Only files that differ and that are in the zip are
+  touched. Then the new copy is started and waits for the old one to have saved its data and
+  quit. The `.danon-old` files are removed after the new version has been running for 20 s.
+- Not offered (the release page is shown instead) when the folder cannot be written to, on
+  macOS or Linux, or when the release has no checkable package.
+- Limit to know: the program is not code-signed, so the update is as trustworthy as the GitHub
+  account that publishes the releases. Some antivirus programs distrust programs that replace
+  themselves.
+- `lib/update/` (new, pure Dart except `service`): `common`, `package` (which file, from
+  where), `download` (redirects, size, SHA-256), `unpack`, `install` (swap, rollback,
+  cleanup), `steps`, `handover` (the new copy waits for the old one), `service`.
+- `lib/whatsnew/release.dart`: reads the files of a release. `lib/whatsnew/ui/whats_new_tab.dart`:
+  the button, the progress and the errors. `lib/main.dart`: the restarted copy.
+- `test/update/`, `tool/update_check.dart`: which releases are accepted, a fake download
+  server, hostile zips, rollback, cleanup, and the hand-over between two processes.
 
 ## Added: online lyrics for local tracks (optional)
 
