@@ -148,6 +148,12 @@ jobs:
             "Source code" archives below, and `FORK-CHANGES.md` in it lists what is different.
           EOF
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # Publishing a draft made by a manual run creates the tag, which starts this
+            # workflow again: the release is already there then, so no second draft.
+            if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Release $GITHUB_REF_NAME already exists: nothing to create."
+              exit 0
+            fi
             gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
               --draft --verify-tag --title "Danon $VERSION" --notes-file notes.md
           else
