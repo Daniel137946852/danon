@@ -13,6 +13,7 @@ import 'cover_color.dart';
 import 'data.dart';
 import 'l10n/l10n.dart';
 import 'library_pagination.dart';
+import 'local_lists/store.dart';
 import 'music/local/local_index.dart';
 import 'music/local/local_source.dart';
 import 'music/lrc.dart' as lrc;
@@ -123,6 +124,7 @@ class AppState extends ChangeNotifier {
         .then((_) {}, onError: (_) {});
     _restorePlayer();
     _loadSearchHistory();
+    _loadLocalLikes(); // FORK CHANGE
     pos.addListener(_savePlayerSoon);
   }
 
@@ -335,6 +337,36 @@ class AppState extends ChangeNotifier {
   final Sources sources = Sources();
   LocalSource? local;
 
+  // ───── FORK CHANGE: likes and playlists of local files (lib/local_lists/) ─────
+
+  late final LocalLists localLists = LocalLists(
+    p.join(supportDir(), localListsFileName),
+  );
+
+  /// Puts the saved likes of local files into [liked].
+  void _loadLocalLikes() {
+    liked.addAll([for (final t in localLists.liked) 'local:${t.path}']);
+  }
+
+  /// The lists were changed from outside the music source (relink, forgotten files): shows
+  /// them as they are now.
+  void reloadLocalLists() {
+    localLists.reload();
+    liked.removeWhere((k) => k.startsWith('local:'));
+    _likeKnown.removeWhere((k) => k.startsWith('local:'));
+    _loadLocalLikes();
+    _dropLocalPlaylists();
+    _libraries.remove('local');
+    notifyListeners();
+  }
+
+  /// Playlist pages and menus of local files are built again at their next use.
+  void _dropLocalPlaylists() {
+    _direct.removeWhere((k, _) => k.startsWith('local/playlist/'));
+    _directInflight.removeWhere((k, _) => k.startsWith('local/playlist/'));
+    _editable.remove('local');
+  }
+
   /// Local albums (for the shelf).
   List<Album> libraryAlbums = const [];
   final Map<String, List<Track>> _albumTracks = {};
@@ -439,8 +471,11 @@ class AppState extends ChangeNotifier {
     if (local != null || musicFolders.isEmpty) return;
     final cached = loadLocalIndex(_localIndexPath());
     if (cached.isEmpty) return;
-    final src = LocalSource(folders: musicFolders, cacheDir: _cacheDir())
-      ..hydrate(cached);
+    final src = LocalSource(
+      folders: musicFolders,
+      cacheDir: _cacheDir(),
+      lists: localLists, // FORK CHANGE
+    )..hydrate(cached);
     if (src.trackCount == 0) return;
     local = src;
     sources.add(src);
@@ -550,7 +585,11 @@ class AppState extends ChangeNotifier {
         : (customFolders
               ? const <LocalEntry>[]
               : loadLocalIndex(_localIndexPath()));
-    final src = LocalSource(folders: targetFolders, cacheDir: _cacheDir());
+    final src = LocalSource(
+      folders: targetFolders,
+      cacheDir: _cacheDir(),
+      lists: localLists, // FORK CHANGE
+    );
     _scanSrc = src;
     final sinceNotify = Stopwatch()..start();
     await src.scan(
@@ -598,6 +637,7 @@ class AppState extends ChangeNotifier {
     final lyricsPrefix = '${src.id}/lyrics/';
     _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
+    _dropLocalPlaylists(); // FORK CHANGE: they show the files that are there now
     final current = track;
     final ref = current.ref;
     if (ref != null &&
@@ -4472,6 +4512,11 @@ class AppState extends ChangeNotifier {
           (_) {
             _likeKnown.add(k);
             _libraryTrack(s, tr, on);
+            // FORK CHANGE: the local "Liked Songs" playlist and its card follow
+            if (s is LocalSource) {
+              _playlistChanged(s.id, LocalSource.likedPlaylistId);
+              notifyListeners();
+            }
           },
           onError: (Object e) {
             set(!on);
