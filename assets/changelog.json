@@ -1,5 +1,16 @@
 [
   {
+    "version": "3.2.1",
+    "date": "2026-12-03",
+    "summary": "A small fix to the update notice.",
+    "fixed": [
+      {
+        "title": "Release notes read as text",
+        "text": "The notes of a newer version no longer show formatting symbols in the update card."
+      }
+    ]
+  },
+  {
     "version": "3.2.0",
     "date": "2026-12-03",
     "summary": "The first Danon release, built on YesPlayMusic 3.1.1: it tells you what your music files really contain, it can back up and restore your library, and it updates itself in one click.",
