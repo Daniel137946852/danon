@@ -946,12 +946,13 @@ tags.AudioMetadata _readScanMetadata(File file) {
   }
 
   final isWav = p.extension(path).toLowerCase() == '.wav';
+  final isAiff = audioTypes[p.extension(path).toLowerCase()] == 'aiff';
   if (cached != null &&
       cached.modified.millisecondsSinceEpoch ==
           stat.modified.millisecondsSinceEpoch &&
       cached.size == stat.size &&
-      // FORK CHANGE: a WAV that an earlier version read wrongly is read again.
-      !(isWav && _readWrongly(cached))) {
+      // FORK CHANGE: a WAV or AIFF that an earlier version read wrongly is read again.
+      !((isWav || isAiff) && _readWrongly(cached))) {
     if (folderCover.isNotEmpty) {
       // Folder covers always take precedence over embedded art, so tags don't need re-reading.
       return (_cloneEntry(cached, path: path, cover: folderCover), false);
@@ -974,7 +975,8 @@ tags.AudioMetadata _readScanMetadata(File file) {
   // (wav_tags.dart). A readable value from an ID3 tag still comes first.
   final wav = isWav ? readWavTags(f) : null;
   String? text(String? ofWav, String? ofLibrary) {
-    final library = _clean(ofLibrary);
+    var library = _clean(ofLibrary);
+    if (isAiff && library != null) library = repairGarbled(library);
     if (ofWav == null || wav == null) return library;
     return wav.hasId3 && library != null && !looksGarbled(library) ? library : _clean(ofWav);
   }

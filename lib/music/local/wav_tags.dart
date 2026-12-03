@@ -116,7 +116,23 @@ String? wavText(Uint8List raw) {
 }
 
 /// A lead byte of UTF-8 followed by a continuation byte, each shown as a character of
-/// its own: what UTF-8 read as Latin-1 looks like.
-final _garbled = RegExp('[Â-ô][\u0080-¿]');
+/// its own: what UTF-8 read as Latin-1 looks like. Also a final "Ã": all that is left of
+/// a final "à" once a reader has trimmed its second byte, a space in Latin-1.
+final _garbled = RegExp('[Â-ô][\u0080-¿]|Ã\$');
 
 bool looksGarbled(String text) => _garbled.hasMatch(text);
+
+/// [text] put right when it is UTF-8 that was read as Latin-1 (the library does that with
+/// the NAME and AUTH chunks of AIFF too); anything else comes back as it was.
+String repairGarbled(String text) {
+  if (!looksGarbled(text) || text.codeUnits.any((c) => c > 0xFF)) return text;
+  // The library trims what it read, which eats a last byte that is a space in Latin-1.
+  for (final tail in const [<int>[], [0xA0], [0x85]]) {
+    try {
+      return utf8.decode([...text.codeUnits, ...tail]).trim();
+    } on FormatException {
+      // Try the next one.
+    }
+  }
+  return text;
+}
