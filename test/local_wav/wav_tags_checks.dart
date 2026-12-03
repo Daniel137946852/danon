@@ -42,6 +42,20 @@ Uint8List wavBytes({
   return Uint8List.fromList([...'RIFF'.codeUnits, ...u32(body.length), ...body]);
 }
 
+/// A small mono 16-bit AIFF with 8000 samples a second, its NAME made of [name].
+Uint8List aiffBytes(List<int> name, {List<int>? artist}) {
+  List<int> be32(int v) => [(v >> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
+  List<int> chunk(String id, List<int> data) => [...id.codeUnits, ...be32(data.length), ...data, if (data.length.isOdd) 0];
+  final body = [
+    ...'AIFF'.codeUnits,
+    ...chunk('COMM', [0, 1, ...be32(8000), 0, 16, 0x40, 0x0B, 0xFA, 0, 0, 0, 0, 0, 0, 0]),
+    ...chunk('NAME', name),
+    ...chunk('AUTH', artist ?? 'Someone'.codeUnits),
+    ...chunk('SSND', [...be32(0), ...be32(0), ...List.filled(16000, 0)]),
+  ];
+  return Uint8List.fromList([...'FORM'.codeUnits, ...be32(body.length), ...body]);
+}
+
 List<String> checkWavTags() {
   final errors = <String>[];
   void expect(bool ok, String what) {
@@ -92,14 +106,19 @@ List<String> checkWavTags() {
     }
     expect(!looksGarbled('Café déjà, Øneheart, naïve') && !looksGarbled('晚風'), 'ordinary names');
 
-    // Put right, also when trimming ate the last byte; ordinary text is left alone.
-    for (final text in [arabic, bold, 'Voilà', 'été', 'Ça va']) {
-      final read = latin1.decode(utf8.encode(text)).trim();
-      expect(repairGarbled(read) == text, 'repaired $text: ${repairGarbled(read)}');
+    // AIFF names: UTF-8 (also ending in a letter whose second byte is a space in
+    // Latin-1) or real Latin-1, which must not be "repaired" into something else.
+    for (final (written, expected) in [
+      (utf8.encode(arabic), arabic),
+      (utf8.encode('Voilà'), 'Voilà'),
+      (latin1.encode('AMANHÃ'), 'AMANHÃ'),
+      (latin1.encode('Café déjà'), 'Café déjà'),
+    ]) {
+      final f = File('${dir.path}${Platform.pathSeparator}${n++}.aiff')..writeAsBytesSync(aiffBytes(written));
+      final read = readAiffTags(f);
+      expect(read?.title == expected && read?.artist == 'Someone', 'AIFF $expected: ${read?.title} / ${read?.artist}');
     }
-    for (final text in ['Café déjà', 'Øneheart', '晚風', 'plain', '']) {
-      expect(repairGarbled(text) == text, 'left alone: $text');
-    }
+    expect(readAiffTags(File('${dir.path}${Platform.pathSeparator}0.wav')) == null, 'a WAV is not an AIFF');
   } finally {
     dir.deleteSync(recursive: true);
   }

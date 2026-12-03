@@ -66,18 +66,9 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('danon_aiffsrc_');
     addTearDown(() => tmp.deleteSync(recursive: true));
     const title = 'Étoile المجد à';
-    List<int> be32(int v) => [(v >> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
-    List<int> chunk(String id, List<int> data) => [...id.codeUnits, ...be32(data.length), ...data, if (data.length.isOdd) 0];
-    final body = [
-      ...'AIFF'.codeUnits,
-      ...chunk('COMM', [0, 1, ...be32(8000), 0, 16, 0x40, 0x0B, 0xFA, 0, 0, 0, 0, 0, 0, 0]),
-      ...chunk('NAME', utf8.encode(title)),
-      ...chunk('AUTH', utf8.encode('Zoé')),
-      ...chunk('SSND', [...be32(0), ...be32(0), ...List.filled(16000, 0)]),
-    ];
     File(p.join(tmp.path, 'Music', 'a.aiff'))
       ..createSync(recursive: true)
-      ..writeAsBytesSync([...'FORM'.codeUnits, ...be32(body.length), ...body]);
+      ..writeAsBytesSync(aiffBytes(utf8.encode(title), artist: utf8.encode('Zoé')));
     final src = LocalSource(folders: [p.join(tmp.path, 'Music')], cacheDir: p.join(tmp.path, 'cache'));
     await src.scan();
     final song = (await src.library(m.SearchKind.tracks)).tracks.single;
