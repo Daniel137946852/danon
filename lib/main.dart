@@ -24,13 +24,19 @@ import 'shell.dart';
 import 'shortcuts.dart';
 import 'state.dart';
 import 'track_notification.dart';
+import 'update/handover.dart';
+import 'update/service.dart';
 import 'updater.dart';
 import 'version.dart';
 import 'whatsnew/service.dart';
 import 'theme.dart';
 
-Future<void> main() async {
+Future<void> main([List<String> args = const []]) async {
   AppBinding.init();
+  // FORK CHANGE: started by the one-click update: wait until the previous copy has saved
+  // its data and ended, before anything is read.
+  final afterUpdate = parseAfterUpdate(args);
+  if (afterUpdate != null) await waitForHandover(afterUpdate.lockPath);
   // Open the log first so errors during later initialization are recorded too
   AppLog.init(p.join(AppState.supportDir(), 'logs'));
   AppLog.captureErrors();
@@ -72,6 +78,8 @@ Future<void> main() async {
         .map((a) => a.substring('assets/covers/'.length, a.length - 4)),
   );
   runApp(const YesPlayMusic());
+  // FORK CHANGE: finishes a one-click update.
+  SelfUpdate.instance.finishStartup(afterUpdate);
 }
 
 class _AppHttpOverrides extends HttpOverrides {
