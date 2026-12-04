@@ -620,7 +620,8 @@ class _PluginSettingsState extends State<_PluginSettings> {
             Expanded(
               child: tx(label, 13, w: w500, c: P.muted),
             ),
-            if (s.link.isNotEmpty)
+            // FORK CHANGE: only a web address; a plugin could name a program here.
+            if (webAddress(s.link) != null)
               Tap(
                 onTap: () => openExternal(s.link),
                 builder: (_, h, _) => tx(
