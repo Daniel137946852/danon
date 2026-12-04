@@ -1,5 +1,17 @@
 [
   {
+    "version": "3.2.2",
+    "date": "2026-12-04",
+    "summary": "A security fix for restoring backups.",
+    "fixed": [
+      {
+        "title": "Backups cannot give rights any more",
+        "text": "Restoring a backup made by someone else could let a plugin inside it start programs without asking. Plugins now need a yes of their own, and they come back without the right to start programs or update by themselves. Until you update, only restore your own backups.",
+        "jump": { "label": "Backup", "path": "/settings/backup" }
+      }
+    ]
+  },
+  {
     "version": "3.2.1",
     "date": "2026-12-04",
     "summary": "Your local files now keep their hearts and can go into playlists, one more kind of lossy source is detected, and Danon is lighter.",
