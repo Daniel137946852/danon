@@ -56,6 +56,49 @@ void main() {
     });
   });
 
+  testWidgets('Windows captures only while something asks for levels', (
+    tester,
+  ) async {
+    final calls = <bool>[];
+    final live = LiveSpectrum.forTest(
+      readTap: (out) => 0,
+      readRate: () => 48000,
+      clearTap: () {},
+      activate: calls.add,
+      isWindows: true,
+    );
+    var t = Duration.zero;
+    void ask() => live.targets(t += const Duration(milliseconds: 16));
+
+    // Playing alone captures nothing; asking while paused neither.
+    ask();
+    live.playing = true;
+    expect(calls, isEmpty);
+
+    ask();
+    ask();
+    expect(calls, [true]);
+
+    // Asked all along: it stays on.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      ask();
+    }
+    expect(calls, [true]);
+
+    // The bars are gone (window minimised, another page): it stops.
+    await tester.pump(LiveSpectrum.captureIdle * 2);
+    expect(calls, [true, false]);
+
+    // Back: it starts again, and pausing stops it at once.
+    ask();
+    expect(calls, [true, false, true]);
+    live.playing = false;
+    expect(calls, [true, false, true, false]);
+    ask();
+    expect(calls, [true, false, true, false]);
+  });
+
   group('track switch reset', () {
     test('native tap stays at zero across track switch until new audio arrives', () {
       var pcm = _sine(300, amp: 0.6);
