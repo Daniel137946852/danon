@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'analytics.dart';
 import 'cover_color.dart';
 import 'data.dart';
+import 'l10n/danon.dart';
 import 'l10n/l10n.dart';
 import 'library_pagination.dart';
 import 'local_lists/store.dart';
@@ -5268,7 +5269,7 @@ class AppState extends ChangeNotifier {
       } on ListsException catch (e) {
         set(!on);
         notifyListeners();
-        showToast(e.message);
+        showToast(trMessage(e.message));
         return;
       }
     }
