@@ -6,7 +6,7 @@
     "changed": [
       {
         "title": "Lighter while you do something else",
-        "text": "Minimised or closed to the tray, Danon gives most of its memory back to Windows after a few seconds. It frees graphics memory once the window is still, and the little moving bars only listen to the sound output while they are on screen."
+        "text": "Minimised, closed to the tray or left behind other windows, Danon gives most of its memory back to Windows. It frees graphics memory once the window is still, and the little moving bars only listen to the sound output while they are on screen."
       },
       {
         "title": "Much less memory while analyzing",
