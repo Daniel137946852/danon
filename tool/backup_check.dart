@@ -32,6 +32,7 @@ Future<void> main() async {
 
   await run('names', checkNames);
   await run('round trips', checkBackupRoundTrip);
+  await run('rights', checkRestoredRights);
   await run('safety', checkBackupSafety);
   await run('apply and rollback', checkApplyRollback);
   await run('relink', checkRelink);
