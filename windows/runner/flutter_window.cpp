@@ -25,6 +25,21 @@ constexpr UINT kTrayId = 1;
 constexpr UINT_PTR kSaveFrameTimer = 1;
 constexpr UINT kSaveFrameDelayMs = 500;
 
+// FORK CHANGE: some seconds after the window is minimised or closed to the tray,
+// the memory the program is not using goes back to Windows (about four fifths of
+// it); what is needed again, to go on playing or to show the window, comes back
+// page by page in a few milliseconds.
+constexpr UINT_PTR kGiveMemoryBackTimer = 2;
+constexpr UINT kGiveMemoryBackDelayMs = 5000;
+
+void GiveMemoryBackSoon(HWND hwnd, bool out_of_sight) {
+  if (out_of_sight) {
+    SetTimer(hwnd, kGiveMemoryBackTimer, kGiveMemoryBackDelayMs, nullptr);
+  } else {
+    KillTimer(hwnd, kGiveMemoryBackTimer);
+  }
+}
+
 // Sent to top-level windows when Explorer restarts; tray icons must be re-added.
 const UINT kTaskbarCreated = RegisterWindowMessage(L"TaskbarCreated");
 
@@ -640,6 +655,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         SaveWindowFrame(hwnd);
         return 0;
       }
+      if (wparam == kGiveMemoryBackTimer) {
+        KillTimer(hwnd, kGiveMemoryBackTimer);
+        if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+          SetProcessWorkingSetSize(GetCurrentProcess(),
+                                   static_cast<SIZE_T>(-1),
+                                   static_cast<SIZE_T>(-1));
+        }
+        return 0;
+      }
+      break;
+    case WM_SHOWWINDOW:
+      GiveMemoryBackSoon(hwnd, wparam == FALSE);
       break;
     case WM_NCCALCSIZE: {
       // Drop the title bar but keep the frame on the other three sides, so the
@@ -669,6 +696,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_SIZE:
       SendWindowState(active_);
       SetTimer(hwnd, kSaveFrameTimer, kSaveFrameDelayMs, nullptr);
+      GiveMemoryBackSoon(hwnd, wparam == SIZE_MINIMIZED);
       break;
     case WM_ACTIVATE:
       SendWindowState(LOWORD(wparam) != WA_INACTIVE);

@@ -3,7 +3,6 @@
 #include <shobjidl.h>
 #include <windows.h>
 
-#include <cwchar>
 #include <string>
 
 #include "flutter_window.h"
@@ -65,57 +64,6 @@ void RegisterAppIdentity() {
   ::RegCloseKey(key);
 }
 
-std::wstring ExecutablePath() {
-  std::wstring path(32768, L'\0');
-  const DWORD len = ::GetModuleFileNameW(nullptr, path.data(),
-                                         static_cast<DWORD>(path.size()));
-  if (len == 0 || len >= path.size()) return {};
-  path.resize(len);
-  return path;
-}
-
-// Whether a graphics processor was picked for this program in Windows
-// (Settings > System > Display > Graphics).
-bool GpuChosenInWindowsSettings() {
-  const std::wstring exe = ExecutablePath();
-  if (exe.empty()) return false;
-  wchar_t value[1024] = {};
-  DWORD bytes = sizeof(value) - sizeof(wchar_t);
-  if (::RegGetValueW(HKEY_CURRENT_USER,
-                     L"Software\\Microsoft\\DirectX\\UserGpuPreferences",
-                     exe.c_str(), RRF_RT_REG_SZ, nullptr, value,
-                     &bytes) != ERROR_SUCCESS) {
-    return false;
-  }
-  return std::wcsstr(value, L"GpuPreference=1") != nullptr ||
-         std::wcsstr(value, L"GpuPreference=2") != nullptr;
-}
-
-std::wstring EnvironmentValue(const wchar_t* name) {
-  wchar_t value[32] = {};
-  const DWORD len = ::GetEnvironmentVariableW(name, value, 32);
-  return len > 0 && len < 32 ? std::wstring(value, len) : std::wstring{};
-}
-
-// FORK CHANGE: draw with the power saving (integrated) graphics processor. A
-// music player gains nothing from the powerful one, which on a laptop with both
-// had to load its driver and give up graphics memory games could use. A choice
-// made for Danon in Windows' graphics settings is left to Windows.
-void ChooseGraphics(flutter::DartProject& project) {
-  // TRIAL BUILD ONLY: measured one against the other, then removed.
-  const std::wstring gpu = EnvironmentValue(L"DANON_TRIAL_GPU");
-  if (EnvironmentValue(L"DANON_TRIAL_RENDERER") == L"skia") {
-    project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
-  }
-  if (gpu == L"default") return;
-  if (gpu == L"high") {
-    project.set_gpu_preference(flutter::GpuPreference::HighPerformancePreference);
-    return;
-  }
-  if (GpuChosenInWindowsSettings()) return;
-  project.set_gpu_preference(flutter::GpuPreference::LowPowerPreference);
-}
-
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -133,7 +81,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
-  ChooseGraphics(project);
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
