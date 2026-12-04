@@ -50,6 +50,19 @@ and loaded into the program for nothing.
   copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
 
+## Added: missing files are shown
+
+Upstream only says so when a track is played.
+
+- `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: a liked song or a song of a
+  playlist whose file is not in the library stays in its place, as a song that cannot be played
+  (upstream's own look for those), with "Not in the library" where its album would be.
+- `lib/quality/ui/quality_badge.dart`: "Missing" instead of the quality, for a file that was not
+  there when it was needed or on a drive that is unplugged (`AppState.isMissing`).
+- `lib/state.dart` `_findFoldersAgain`: when the window is used again and the drive is back, its
+  songs are read again by themselves.
+- Settings > Backup lists the missing files and where they were.
+
 ## Added: French for what Danon adds
 
 Upstream speaks 17 languages; what this fork adds was in English only. It now follows the
