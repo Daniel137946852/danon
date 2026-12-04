@@ -35,6 +35,18 @@ List<int> _zip(Map<String, List<int>> entries) {
   return ZipEncoder().encode(a);
 }
 
+/// Sends every request, https ones included, to a server on this computer.
+class _AllHere extends HttpOverrides {
+  _AllHere(this.port);
+  final int port;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)
+        ..connectionFactory = (_, _, _) =>
+            Socket.startConnect(InternetAddress.loopbackIPv4, port);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -57,6 +69,63 @@ void main() {
     for (final e in tmp.listSync(recursive: true))
       if (e is File && !p.isWithin(root, e.path)) e.path,
   ];
+
+  group('where a plugin comes from', () {
+    final error = throwsA(isA<InstallError>());
+    const manifest = '{"id":"demo","name":"Demo","main":"index.js"}';
+
+    test('a GitHub link stays inside the repository', () async {
+      final repo = _zip({
+        'o-r-1/good/plugin.json': utf8.encode(manifest),
+        'o-r-1/good/index.js': utf8.encode('export function search() {}'),
+      });
+      final h = await _serve({'/repos/o/r/zipball/main': repo});
+      addTearDown(() => h.server.close(force: true));
+      final other = Directory(p.join(root, 'other'))..createSync();
+      File(p.join(other.path, 'plugin.json')).writeAsStringSync(manifest);
+      File(p.join(other.path, 'index.js')).writeAsStringSync('');
+
+      await HttpOverrides.runWithHttpOverrides(() async {
+        Future<PluginPackage> get(String path) =>
+            fetchPlugin('https://github.com/o/r/tree/main/$path', pluginsRoot: root);
+        for (final path in [
+          '..%5C..%5Cother',
+          '..%2F..%2Fother',
+          Uri.encodeComponent(other.path),
+          '%5C%5Cserver%5Cshare',
+        ]) {
+          await expectLater(get(path), error, reason: path);
+        }
+        final pkg = await get('good');
+        expect(pkg.manifest.id, 'demo');
+        await pkg.discard();
+      }, _AllHere(h.server.port));
+      expect(other.listSync(), hasLength(2));
+    });
+
+    test('https only, except from this computer', () async {
+      await expectLater(
+        fetchPlugin('http://example.com/plugin.zip', pluginsRoot: root),
+        throwsA(isA<InstallError>().having((e) => e.message, 'message', contains('https://'))),
+      );
+      // 127.0.0.2 stands for another computer
+      final far = await HttpServer.bind('127.0.0.2', 0);
+      far.listen((req) {
+        req.response.add(_zip({'plugin.json': utf8.encode(manifest), 'index.js': []}));
+        req.response.close();
+      });
+      final near = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      near.listen((req) => req.response.redirect(Uri.parse('http://127.0.0.2:${far.port}/a.zip')));
+      addTearDown(() async {
+        await far.close(force: true);
+        await near.close(force: true);
+      });
+      await expectLater(
+        fetchPlugin('http://127.0.0.1:${near.port}/a.zip', pluginsRoot: root),
+        error,
+      );
+    });
+  });
 
   group('parseGitHub', () {
     test('各种 GitHub 链接', () {
