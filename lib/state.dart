@@ -2920,7 +2920,10 @@ class AppState extends ChangeNotifier {
       _next(play: true, completed: true);
     };
     e.onAdvanced = _onAdvanced;
-    e.onError = (msg) => showToast(L.toastPlaybackError(msg));
+    e.onError = (msg) {
+      showToast(L.toastPlaybackError(msg));
+      _checkReadable().ignore();
+    };
     e.setVolume(effectiveVolume);
     e.setEq(eq);
     return e;
@@ -3285,6 +3288,11 @@ class AppState extends ChangeNotifier {
       await _eng.queueNext(s, key: t.key, rg: rg, gainDb: streamGainDb(s, rg));
       _armedSig = sig;
       _armedStream = s;
+    } on SourceError {
+      // FORK CHANGE: a missing file, dealt with when its turn comes. Upstream tried again and
+      // wrote to the log at every position update.
+      _armMissSig = sig;
+      _armMissAt = DateTime.now();
     } catch (e) {
       debugPrint('gapless: $e');
     }
@@ -3612,10 +3620,7 @@ class AppState extends ChangeNotifier {
       }
     } on SourceError catch (e) {
       if (_loadedKey != t.key) return;
-      _loadedKey = null;
-      playing = false;
-      showToast(e.reason.isEmpty ? L.toastCannotPlayTrack(t.title) : e.reason);
-      notifyListeners();
+      await _passOver(t, e.reason.isEmpty ? L.toastCannotPlayTrack(t.title) : e.reason);
     } catch (e) {
       // Unexpected errors like the engine failing to open: drop this song too. Otherwise _loadedKey would stay on it,
       // and later pressing play would only play an empty engine, so this song could never play again; the error would also become uncaught.
@@ -3626,6 +3631,65 @@ class AppState extends ChangeNotifier {
       showToast(L.toastCannotPlayTrack(t.title));
       notifyListeners();
     }
+  }
+
+  /// FORK CHANGE: local files mpv could not read, left out by [_passOver].
+  final _damaged = <String>{};
+
+  /// FORK CHANGE: [t] cannot be played. Upstream stops the music; for a local file (gone or
+  /// damaged) it goes on with the nearest track that can be played, in the direction the person
+  /// was going. It still stops, with [message], when there is none: a whole drive may be
+  /// unplugged, and the place in the queue is kept.
+  Future<void> _passOver(Track t, String message) async {
+    final back = skippedBack;
+    final giveUp = DateTime.now().add(const Duration(seconds: 5));
+    var at = -1;
+    if (t.ref?.source == 'local') {
+      for (var n = 1; playing && n < queue.length && DateTime.now().isBefore(giveUp); n++) {
+        var i = back ? index - n : index + n;
+        if (i >= queue.length && repeatMode != LoopMode.off) i -= queue.length;
+        if (i < 0 || i >= queue.length) break;
+        final ref = queue[i].ref;
+        if (ref == null || _damaged.contains(queue[i].key)) continue;
+        if (ref.source == 'local') {
+          try {
+            await sources.stream(ref);
+          } on SourceError {
+            continue;
+          }
+        }
+        at = i;
+        break;
+      }
+    }
+    // Something else was chosen meanwhile
+    if (_loadedKey != t.key) return;
+    _loadedKey = null;
+    if (at < 0 || at >= queue.length || !playing) {
+      playing = false;
+      showToast(message);
+      notifyListeners();
+      return;
+    }
+    showToast(L.toastCannotPlayTrack(t.title));
+    index = at;
+    position = 0;
+    _cameBackTo = back ? track.key : null;
+    _playerStructureChanged();
+    notifyListeners();
+    await _sync();
+  }
+
+  /// FORK CHANGE: after an error, mpv says nothing more about a file it can't read, and the app
+  /// would wait on it forever: no length and no progress a second later means it gave up.
+  Future<void> _checkReadable() async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (_disposed || !playing || !_engineOnTrack || position > 0) return;
+    final t = track;
+    if (t.ref?.source != 'local') return;
+    if (await _eng.readDuration() > Duration.zero || _loadedKey != t.key) return;
+    _damaged.add(t.key);
+    await _passOver(t, L.toastCannotPlayTrack(t.title));
   }
 
   void togglePlay() {
