@@ -815,6 +815,8 @@ class AppState extends ChangeNotifier {
       for (final s in plugins) {
         s.setLanguage(tag);
       }
+      // FORK CHANGE: the local "Liked Songs" playlist is named in the new language
+      _playlistChanged('local', LocalSource.likedPlaylistId);
       _scheduleRefresh(Duration.zero);
       _notifySoon();
     };
