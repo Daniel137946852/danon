@@ -8,9 +8,9 @@ import 'dart:typed_data';
 import 'package:yesplaymusic/quality/analysis.dart';
 import 'package:yesplaymusic/quality/store.dart';
 import 'package:yesplaymusic/quality/verdict.dart';
-import 'package:yesplaymusic/quality/wav.dart';
 
 import 'demo_signals.dart';
+import 'wav.dart';
 
 QualityAnalysis _sampleAnalysis() {
   final music = synthMusic(1 << 17, 44100, 7);
