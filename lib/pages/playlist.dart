@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../cover_color.dart';
 import '../data.dart';
+import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
 import '../menus.dart';
 import '../music/source.dart';
@@ -981,10 +982,13 @@ class _PlRowView extends StatelessWidget {
             const SizedBox(width: 12),
             SizedBox(
               width: 228,
-              child: LinkText(
-                albumLinks(app, track),
-                style: ts(13, w: w500, c: P.muted),
-              ),
+              // FORK CHANGE: a local file that is gone has no album: it says so instead
+              child: off && track.ref?.source == 'local'
+                  ? tx(tr('Not in the library'), 13, w: w500, c: P.faint)
+                  : LinkText(
+                      albumLinks(app, track),
+                      style: ts(13, w: w500, c: P.muted),
+                    ),
             ),
             const SizedBox(width: 12),
             tx(added, 13, w: w500, c: P.faint),
@@ -994,7 +998,13 @@ class _PlRowView extends StatelessWidget {
               HeartSmall(liked: liked, onTap: () => app.toggleLike(track)),
               const SizedBox(width: 8),
             ],
-            tx(r.dur, 13, w: w600, c: P.faint, tnum: true),
+            tx(
+              off && r.seconds == 0 ? '' : r.dur, // FORK CHANGE: not "0:00"
+              13,
+              w: w600,
+              c: P.faint,
+              tnum: true,
+            ),
             if (reorderHandle != null) ...[
               const SizedBox(width: 8),
               Opacity(opacity: h ? 1 : 0.45, child: reorderHandle!),
