@@ -42,6 +42,7 @@ import 'plugin/plugin_source.dart';
 import 'plugin/ui_controller.dart';
 import 'shortcut_config.dart';
 import 'sort_order.dart';
+import 'settings_file.dart';
 import 'system.dart';
 import 'theme.dart';
 import 'ui.dart' show showToast;
@@ -1483,20 +1484,12 @@ class AppState extends ChangeNotifier {
 
   static String _prefsPath() => p.join(supportDir(), 'prefs.json');
 
-  static Map<String, Object?> _prefs() {
-    try {
-      final v = jsonDecode(File(_prefsPath()).readAsStringSync());
-      return v is Map<String, Object?> ? v : const {};
-    } catch (_) {
-      return const {};
-    }
-  }
+  // FORK CHANGE: a damaged file no longer costs every setting, see settings_file.dart.
+  static Map<String, Object?> _prefs() => loadSettings(_prefsPath());
 
   static void _savePrefs(Map<String, Object?> change) {
     try {
-      final f = File(_prefsPath());
-      f.parent.createSync(recursive: true);
-      f.writeAsStringSync(jsonEncode({..._prefs(), ...change}));
+      saveSettings(_prefsPath(), change);
     } on FileSystemException catch (e) {
       debugPrint('prefs: $e');
     }
@@ -2421,9 +2414,8 @@ class AppState extends ChangeNotifier {
 
   void _saveSearchHistory() {
     try {
-      final f = File(_historyPath());
-      f.parent.createSync(recursive: true);
-      f.writeAsStringSync(
+      writeWhole(
+        _historyPath(),
         jsonEncode({
           'queries': searchQueries,
           'hits': [for (final h in searchHits) h.toJson()],

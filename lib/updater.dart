@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 
 import 'l10n/l10n.dart';
 import 'net/proxy.dart';
+import 'settings_file.dart';
 import 'state.dart';
 import 'system.dart';
 import 'update/common.dart';
@@ -111,7 +112,7 @@ class Updater extends ChangeNotifier {
     autoCheck = on;
     notifyListeners();
     try {
-      await File(_file).writeAsString(jsonEncode({'autoCheck': on}));
+      writeWhole(_file, jsonEncode({'autoCheck': on}));
     } catch (_) {}
     _schedule();
   }
