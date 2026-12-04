@@ -12,6 +12,14 @@
       {
         "title": "Settings that survive a crash",
         "text": "A crash or a power cut while a setting was being saved could make Danon forget all of them, music folders included. They are now saved in one go, and the last good version is kept."
+      },
+      {
+        "title": "Links only open web pages",
+        "text": "The \"Get\" link in a plugin's settings, or a music folder brought back by a backup, could start a program with one click. Danon now only opens web pages and folders."
+      },
+      {
+        "title": "The Find Plugins button",
+        "text": "On Windows it opened the Documents folder instead of the web page."
       }
     ]
   },
