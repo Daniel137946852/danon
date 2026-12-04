@@ -32,6 +32,10 @@
         "jump": { "label": "MCP", "path": "/settings/mcp" }
       },
       {
+        "title": "Missing files no longer stop the music",
+        "text": "A deleted, moved or damaged file is passed over, and the next track plays. If a whole drive is unplugged, the music stops and the queue keeps its place."
+      },
+      {
         "title": "The Find Plugins button",
         "text": "On Windows it opened the Documents folder instead of the web page."
       }
