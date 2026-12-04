@@ -289,6 +289,14 @@ got any new version that asked for no new permission, with the right to run prog
 Plugins page like the versions that ask for more. Its settings say so (`lib/pages/plugin_settings.dart`); the
 choice comes back when the right is taken away. Test: `test/plugin/auto_update_test.dart`.
 
+## Fixed: MCP server open to every program
+
+- `lib/state.dart`: "Require Bearer Token" is on, with a token, as long as MCP was never set up. A saved
+  choice is kept.
+- `lib/mcp/mcp_server.dart`: an empty token lets nobody in instead of everybody, and a request over 4 MB is
+  refused instead of being kept in memory whole (a 300 MB one doubled the app's memory).
+- Tests in `test/mcp/mcp_server_test.dart`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
