@@ -267,11 +267,14 @@ Nothing visible changes. Measured on a laptop with an RTX 4070 driving the scree
   back (`SetProcessWorkingSetSize(-1, -1)`). While playing, the private working set went from
   about 140 MB to 17 MB minimised and 40 MB in the tray; the window answered 14 ms after
   being restored. The pages come back from Windows' standby and compressed memory as they are
-  used; the memory the process has committed does not change.
+  used; the memory the process has committed does not change. The same happens once after a
+  minute behind other windows: paused there, about 5 MB stay resident; playing, it climbs back
+  to about 100 MB within minutes.
 - `lib/ui/graphics_tidy.dart` (new), `lib/main.dart`: what past animations needed stays in
-  graphics memory until more frames are drawn, so a still window kept it (about half of
-  120 to 180 MB after the start). Three seconds after the last frame the same picture is drawn
-  again, 60 times over three seconds, at most once a minute.
+  graphics memory until more frames are drawn, so a still window kept it. Three seconds after
+  the last frame the same picture is drawn again, 60 times over three seconds, and not again
+  within 20 seconds. After the start: about 95 MB of graphics memory instead of 170 MB, for
+  about a third of a second of processor time.
 - `lib/music/live_spectrum.dart`: the WASAPI loopback capture for the playing bars ran all the
   time something played (a thread waking 100 times a second). It now runs only while the bars
   ask for levels.
