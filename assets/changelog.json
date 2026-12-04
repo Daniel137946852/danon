@@ -23,6 +23,10 @@
         "jump": { "label": "Plugins", "path": "/settings/plugins" }
       },
       {
+        "title": "Plugins come from where they say",
+        "text": "A doctored GitHub link could install a plugin from another folder or computer while showing a repository you trust, and move that folder away. Links that start with http:// are refused too: the plugin could be swapped on its way."
+      },
+      {
         "title": "MCP asks for a token",
         "text": "Once turned on, the MCP server could be used by any program on the computer, and by plugins with network access. It now asks for a token from the start: copy the configuration again from its page. If you had already set it up, turn \"Require Bearer Token\" on yourself.",
         "jump": { "label": "MCP", "path": "/settings/mcp" }
