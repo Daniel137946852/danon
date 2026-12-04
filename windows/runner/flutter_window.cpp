@@ -26,11 +26,13 @@ constexpr UINT_PTR kSaveFrameTimer = 1;
 constexpr UINT kSaveFrameDelayMs = 500;
 
 // FORK CHANGE: some seconds after the window is minimised or closed to the tray,
-// the memory the program is not using goes back to Windows (about four fifths of
-// it); what is needed again, to go on playing or to show the window, comes back
-// page by page in a few milliseconds.
+// the memory the program is not using goes back to Windows (most of it); what is
+// needed again, to go on playing or to show the window, comes back page by page
+// in a few milliseconds. While it stays out of sight this is repeated now and
+// then: pausing and changing tracks bring pages back.
 constexpr UINT_PTR kGiveMemoryBackTimer = 2;
 constexpr UINT kGiveMemoryBackDelayMs = 5000;
+constexpr UINT kGiveMemoryBackAgainMs = 3 * 60 * 1000;
 
 void GiveMemoryBackSoon(HWND hwnd, bool out_of_sight) {
   if (out_of_sight) {
@@ -661,6 +663,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
           SetProcessWorkingSetSize(GetCurrentProcess(),
                                    static_cast<SIZE_T>(-1),
                                    static_cast<SIZE_T>(-1));
+          SetTimer(hwnd, kGiveMemoryBackTimer, kGiveMemoryBackAgainMs, nullptr);
         }
         return 0;
       }
