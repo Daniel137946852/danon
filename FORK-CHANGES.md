@@ -297,6 +297,16 @@ choice comes back when the right is taken away. Test: `test/plugin/auto_update_t
   refused instead of being kept in memory whole (a 300 MB one doubled the app's memory).
 - Tests in `test/mcp/mcp_server_test.dart`.
 
+## Fixed: plugins installed from somewhere else
+
+`lib/plugin/installer.dart`:
+
+- The folder in a GitHub link (`.../tree/main/<folder>`) could hold an encoded `..\`, drive or network share. The
+  install dialog then showed the trusted repository for a plugin taken from there, and installing it moved
+  that folder into the plugin directory. It now has to be inside the downloaded repository.
+- Plain `http://` links and redirects are refused, except from this computer.
+- Tests in `test/plugin/installer_test.dart`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
