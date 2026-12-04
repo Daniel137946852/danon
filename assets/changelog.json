@@ -18,6 +18,11 @@
         "text": "The \"Get\" link in a plugin's settings, or a music folder brought back by a backup, could start a program with one click. Danon now only opens web pages and folders."
       },
       {
+        "title": "Plugins that may run programs ask before updating",
+        "text": "With automatic updates on, a new version of such a plugin was installed without asking and kept the right to run programs. It now waits for you on the Plugins page.",
+        "jump": { "label": "Plugins", "path": "/settings/plugins" }
+      },
+      {
         "title": "The Find Plugins button",
         "text": "On Windows it opened the Documents folder instead of the web page."
       }
