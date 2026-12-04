@@ -2,7 +2,13 @@
   {
     "version": "3.2.2",
     "date": "2026-12-04",
-    "summary": "A security fix for restoring backups, and settings that survive a crash.",
+    "summary": "Security fixes for plugins, backups and MCP, settings that survive a crash, and music that no longer stops on a missing file.",
+    "changed": [
+      {
+        "title": "Lighter volume",
+        "text": "Moving the volume only redraws its own button, instead of every page."
+      }
+    ],
     "fixed": [
       {
         "title": "Backups cannot give rights any more",
