@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
 import 'app_localizations.dart';
+import 'danon.dart';
 
 export 'app_localizations.dart';
 
@@ -192,6 +193,7 @@ void syncGlobalL10n(BuildContext context) {
   final changed = loc != currentLocale;
   currentLocale = loc;
   L = AppLocalizations.of(context);
+  uiLanguage = loc.languageCode; // FORK CHANGE: the words of danon.dart follow
   if (changed) onGlobalLocaleChanged?.call(loc);
 }
 
