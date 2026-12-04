@@ -22,6 +22,7 @@ import 'package:path/path.dart' as p;
 
 import '../l10n/l10n.dart';
 import '../net/proxy.dart';
+import '../update/common.dart' show isLoopbackUrl;
 import '../version.dart';
 import 'manifest.dart';
 import 'plugin_source.dart';
@@ -484,10 +485,13 @@ Future<PluginPackage> _fromGitHub(
   if (gh.path.isNotEmpty) {
     final top = Directory(stage).listSync().whereType<Directory>().toList();
     final base = top.length == 1 ? top.first.path : stage;
-    root = p.join(base, gh.path);
-    if (!File(p.join(root, 'plugin.json')).existsSync()) {
+    // FORK CHANGE: a link can hold an encoded `..\`, drive or network share; that folder was
+    // then shown as coming from this repository, and moved away by the install.
+    final dir = _inside(base, gh.path);
+    if (dir == null || !File(p.join(dir, 'plugin.json')).existsSync()) {
       throw InstallError(L.pluginErrNoManifestInPath(gh.path));
     }
+    root = dir;
   }
   return _package(
     stage,
@@ -682,13 +686,25 @@ Future<Uint8List> _get(HttpClient http, Uri url) async =>
     (await _tryGet(http, url)) ??
     (throw InstallError(L.pluginErrNotFoundUrl('$url')));
 
+/// FORK CHANGE: without https, anyone on the way can swap the plugin for another one. This
+/// computer's own servers are fine (plugin development).
+void _checkSecure(Uri url) {
+  if (url.isScheme('http') && !isLoopbackUrl(url)) {
+    throw InstallError('This link is not secure (${url.host}). Use one that starts with https://');
+  }
+}
+
 /// Returns null on 404.
 Future<Uint8List?> _tryGet(HttpClient http, Uri url) async {
+  _checkSecure(url);
   final req = await http.getUrl(url);
   if (url.host == 'api.github.com') {
     req.headers.set('Accept', 'application/vnd.github+json');
   }
   final res = await req.close().timeout(const Duration(seconds: 30));
+  for (final r in res.redirects) {
+    _checkSecure(r.location);
+  }
   if (res.statusCode == 404) {
     await res.drain<void>();
     return null;
