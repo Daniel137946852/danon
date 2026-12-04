@@ -273,6 +273,15 @@ replaced in one move, the last good `prefs.json` is kept as `prefs.json.bak`, an
 read is never written over. Also used for plugin settings (without a copy: they can be passwords), the
 search history and two small switches. Checks: `test/settings_file_checks.dart`.
 
+## Fixed: links that could start a program
+
+`lib/system.dart`: `openExternal` gave anything to Windows' `explorer`, which starts a program when given
+its path. A plugin's settings link (`link` in `plugin.json`) or a music folder from a restored backup could
+therefore run one with a click. Only web addresses and existing folders are opened now, and a settings link that is not a
+web address is not shown (`lib/pages/plugin_settings.dart`). Web addresses no longer go through `explorer`
+either: it opens the Documents folder when one holds a `=` (the Find Plugins button) and cuts it at a comma.
+`host.openURL` (`lib/plugin/runtime.dart`) uses the same code. Test: `test/system_test.dart`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
