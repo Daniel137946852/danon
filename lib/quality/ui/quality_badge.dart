@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../data.dart';
+import '../../l10n/danon.dart';
 import '../../theme.dart';
 import '../../ui.dart';
 import '../service.dart';
@@ -56,6 +57,7 @@ class QualityBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ref = track.ref;
     if (ref == null || ref.source != 'local') return const SizedBox.shrink();
+    Localizations.maybeLocaleOf(context); // built again when the language changes
     final q = QualityService.instance;
     return ListenableBuilder(
       listenable: q,
@@ -66,7 +68,7 @@ class QualityBadge extends StatelessWidget {
         final pill = v == null
             ? null
             : QualityPill(
-                label: v.shortLabel,
+                label: tr(v.shortLabel),
                 color: qualityColor(v.level),
                 onTap: () => showQualityDetail(context, ref.id, track.title),
               );
@@ -108,6 +110,8 @@ String _date(int ms) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
 }
+
+String _db(double v) => trNumber('${v.toStringAsFixed(1)} dB');
 
 class _Tile extends StatelessWidget {
   const _Tile(this.label, this.value);
@@ -173,8 +177,8 @@ class _QualityDetailState extends State<QualityDetail> {
         children: [
           tx(
             q.isWaiting(widget.path)
-                ? 'This track is waiting to be analysed.'
-                : 'This track has not been analysed.',
+                ? tr('This track is waiting to be analysed.')
+                : tr('This track has not been analysed.'),
             14,
             w: w500,
             c: P.muted,
@@ -182,7 +186,7 @@ class _QualityDetailState extends State<QualityDetail> {
           ),
           const SizedBox(height: 16),
           Btn(
-            label: 'Analyze now',
+            label: tr('Analyze now'),
             size: BtnSize.m,
             onTap: () => q.analyzeAgain([widget.path]),
           ),
@@ -193,12 +197,18 @@ class _QualityDetailState extends State<QualityDetail> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          tx("This track could not be analysed.", 15, w: w700),
+          tx(tr('This track could not be analysed.'), 15, w: w700),
           const SizedBox(height: 6),
-          tx(rec.error ?? 'Unknown error', 13, w: w500, c: P.muted, lines: null),
+          tx(
+            rec.error == null ? tr('Unknown error') : trMessage(rec.error!),
+            13,
+            w: w500,
+            c: P.muted,
+            lines: null,
+          ),
           const SizedBox(height: 16),
           Btn(
-            label: 'Try again',
+            label: tr('Try again'),
             size: BtnSize.m,
             onTap: () => q.analyzeAgain([widget.path]),
           ),
@@ -221,14 +231,14 @@ class _QualityDetailState extends State<QualityDetail> {
       children: [
         Row(
           children: [
-            QualityPill(label: v.label, color: color, big: true),
+            QualityPill(label: tr(v.label), color: color, big: true),
             const SizedBox(width: 12),
             if (v.score != null)
-              tx('Score ${v.score}/100', 13, w: w600, c: P.muted, tnum: true),
+              tx(tr('Score {0}/100', [v.score]), 13, w: w600, c: P.muted, tnum: true),
             if (v.confidence > 0) ...[
               const SizedBox(width: 12),
               tx(
-                'Confidence ${(v.confidence * 100).round()}%',
+                tr('Confidence {0}%', [(v.confidence * 100).round()]),
                 13,
                 w: w500,
                 c: P.faint,
@@ -238,7 +248,7 @@ class _QualityDetailState extends State<QualityDetail> {
           ],
         ),
         const SizedBox(height: 12),
-        tx(v.summary, 14, w: w500, lines: null, h: 1.45),
+        tx(trMessage(v.summary), 14, w: w500, lines: null, h: 1.45),
         if (v.reasons.isNotEmpty) ...[
           const SizedBox(height: 10),
           for (final r in v.reasons)
@@ -252,7 +262,7 @@ class _QualityDetailState extends State<QualityDetail> {
                     child: tx('•', 13, w: w700, c: P.faint),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: tx(r, 13, w: w500, c: P.muted, lines: null, h: 1.4)),
+                  Expanded(child: tx(trMessage(r), 13, w: w500, c: P.muted, lines: null, h: 1.4)),
                 ],
               ),
             ),
@@ -264,7 +274,7 @@ class _QualityDetailState extends State<QualityDetail> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: squircle(14, color: qualityColor(VerdictLevel.warn).withValues(alpha: 0.14)),
             child: tx(
-              editNote,
+              trMessage(editNote),
               13,
               w: w600,
               c: qualityColor(VerdictLevel.warn),
@@ -281,8 +291,8 @@ class _QualityDetailState extends State<QualityDetail> {
             if (d == null) {
               return tx(
                 snap.connectionState == ConnectionState.done
-                    ? 'Spectrogram not available. Analyze again to rebuild it.'
-                    : 'Loading the spectrogram…',
+                    ? tr('Spectrogram not available. Analyze again to rebuild it.')
+                    : tr('Loading the spectrogram…'),
                 13,
                 w: w500,
                 c: P.faint,
@@ -291,7 +301,7 @@ class _QualityDetailState extends State<QualityDetail> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                tx('Spectrogram', 12, w: w700, c: P.faint),
+                tx(tr('Spectrogram'), 12, w: w700, c: P.faint),
                 const SizedBox(height: 8),
                 SpectrogramView(
                   key: ValueKey(a.version * 1000003 + rec.analyzedAtMs),
@@ -312,7 +322,7 @@ class _QualityDetailState extends State<QualityDetail> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                tx('Average spectrum', 12, w: w700, c: P.faint),
+                tx(tr('Average spectrum'), 12, w: w700, c: P.faint),
                 const SizedBox(height: 8),
                 SpectrumChart(
                   data: d,
@@ -329,37 +339,53 @@ class _QualityDetailState extends State<QualityDetail> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _Tile('Format', '${info.container} · ${info.codec ?? ''}'),
-            _Tile('Sample rate', '${(a.sampleRate / 1000).toStringAsFixed(a.sampleRate % 1000 == 0 ? 0 : 1)} kHz'),
-            _Tile('Channels', a.monoFake ? '${info.channels ?? 2} (fake stereo)' : '${info.channels ?? '—'}'),
+            _Tile(tr('Format'), '${info.container} · ${info.codec ?? ''}'),
+            _Tile(
+              tr('Sample rate'),
+              trNumber('${(a.sampleRate / 1000).toStringAsFixed(a.sampleRate % 1000 == 0 ? 0 : 1)} kHz'),
+            ),
+            _Tile(
+              tr('Channels'),
+              a.monoFake
+                  ? tr('{0} (fake stereo)', [info.channels ?? 2])
+                  : '${info.channels ?? '—'}',
+            ),
             if (info.lossless)
               _Tile(
-                'Bit depth',
+                tr('Bit depth'),
                 a.bits.checked
-                    ? '${a.bits.effective} used of ${a.bits.declared}'
-                    : '${info.bitDepth ?? '—'}${info.isFloat ? ' (float)' : ''}',
+                    ? tr('{0} used of {1}', [a.bits.effective, a.bits.declared])
+                    : info.isFloat
+                    ? tr('{0} (float)', [info.bitDepth ?? '—'])
+                    : '${info.bitDepth ?? '—'}',
               ),
             if (info.bitrateKbps != null)
               _Tile(
-                'Bitrate',
+                tr('Bitrate'),
                 '${info.bitrateKbps!.round()} kb/s${info.vbr ? ' (VBR)' : ''}',
               ),
-            _Tile('Duration', _duration(a.seconds)),
-            _Tile('Bandwidth', formatKhz(a.bandwidthHz)),
-            _Tile('Lowpass cutoff', cutoff != null ? formatKhz(cutoff) : 'none found'),
-            _Tile('Peak', '${a.peakDb.toStringAsFixed(1)} dB'),
-            _Tile('Average level (RMS)', '${a.rmsDb.toStringAsFixed(1)} dB'),
-            _Tile('Dynamic range', '${a.dynamicRange.toStringAsFixed(1)} dB'),
-            _Tile('Crest factor', '${a.crestDb.toStringAsFixed(1)} dB'),
-            _Tile('Clipping', a.clipRuns == 0 ? 'none' : '${a.clipRuns} passages'),
+            _Tile(tr('Duration'), _duration(a.seconds)),
+            _Tile(tr('Bandwidth'), trNumber(formatKhz(a.bandwidthHz))),
+            _Tile(
+              tr('Lowpass cutoff'),
+              cutoff != null ? trNumber(formatKhz(cutoff)) : tr('none found'),
+            ),
+            _Tile(tr('Peak'), _db(a.peakDb)),
+            _Tile(tr('Average level (RMS)'), _db(a.rmsDb)),
+            _Tile(tr('Dynamic range'), _db(a.dynamicRange)),
+            _Tile(tr('Crest factor'), _db(a.crestDb)),
+            _Tile(
+              tr('Clipping'),
+              a.clipRuns == 0 ? tr('none') : tr('{0} passages', [a.clipRuns]),
+            ),
             if (info.encoder != null && info.encoder!.isNotEmpty)
-              _Tile('Encoder', info.encoder!),
-            _Tile('Analysed', _date(rec.analyzedAtMs)),
+              _Tile(tr('Encoder'), info.encoder!),
+            _Tile(tr('Analysed'), _date(rec.analyzedAtMs)),
           ],
         ),
         const SizedBox(height: 18),
         Btn(
-          label: 'Analyze again',
+          label: tr('Analyze again'),
           size: BtnSize.m,
           onTap: () => q.analyzeAgain([widget.path]),
         ),
