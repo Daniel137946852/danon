@@ -457,8 +457,8 @@ class LocalSource extends Source {
   }
 
   // ───── FORK CHANGE: liked songs and playlists ─────
-  // Files that are not in the library right now (a disconnected drive, a moved folder) stay in
-  // the lists and come back with it; they are only left out of what is shown.
+  // Files that are not in the library right now (deleted, moved, a folder taken out of it) stay
+  // in the lists, shown as songs that cannot be played, and come back with it.
 
   LocalLists get _lists =>
       lists ?? (throw const SourceError(SourceErrorKind.unsupported));
@@ -475,17 +475,29 @@ class LocalSource extends Source {
 
   ListedTrack _listed(String path) => ListedTrack(path, size: _byPath[path]?.size ?? 0);
 
-  /// Positions in [list] of the tracks that are in the library.
-  List<int> _present(List<ListedTrack> list) => [
-    for (final (i, t) in list.indexed)
-      if (_byPath.containsKey(t.path)) i,
+  /// The songs of [list]; "added" is when they joined it.
+  List<Track> _listTracks(List<ListedTrack> list) => [
+    for (final t in list)
+      _addedAt(
+        switch (_byPath[t.path]) {
+          final e? => track(e),
+          null => _away(t.path),
+        },
+        t.addedMs,
+      ),
   ];
 
-  /// The songs of [list] that are in the library; "added" is when they joined the list.
-  List<Track> _listTracks(List<ListedTrack> list) => [
-    for (final i in _present(list))
-      _addedAt(track(_byPath[list[i].path]!), list[i].addedMs),
-  ];
+  /// A song whose file is not in the library: only its name is known.
+  Track _away(String path) {
+    final (artist, title) = _fromFilename(p.basenameWithoutExtension(path));
+    return Track(
+      id: path,
+      source: id,
+      name: title,
+      artists: [if (artist.isNotEmpty) Artist(id: '', name: artist)],
+      unavailable: true,
+    );
+  }
 
   Track _addedAt(Track t, int ms) => ms <= 0
       ? t
@@ -496,6 +508,7 @@ class LocalSource extends Source {
           artists: t.artists,
           album: t.album,
           duration: t.duration,
+          unavailable: t.unavailable,
           added: DateTime.fromMillisecondsSinceEpoch(ms).toIso8601String(),
         );
 
@@ -506,17 +519,16 @@ class LocalSource extends Source {
     bool fixed = false,
     bool withTracks = false,
   }) {
-    final present = _present(list);
     var cover = '';
-    for (final i in present) {
-      cover = _albumCover(_byPath[list[i].path]!);
+    for (final t in list) {
+      if (_byPath[t.path] case final e?) cover = _albumCover(e);
       if (cover.isNotEmpty) break;
     }
     return Playlist(
       id: id,
       name: name,
       imageUrl: _uri(cover),
-      trackCount: present.length,
+      trackCount: list.length,
       mine: true,
       fixed: fixed,
       tracks: withTracks ? _listTracks(list) : const [],
@@ -543,7 +555,7 @@ class LocalSource extends Source {
   Future<List<Playlist>> playlists() async {
     final l = _lists;
     return [
-      if (_present(l.liked).isNotEmpty)
+      if (l.liked.isNotEmpty)
         _playlistOf(likedPlaylistId, _likedName, l.liked, fixed: true),
       for (final p in l.playlists) _playlistOf(p.id, p.name, p.tracks),
     ];
@@ -583,22 +595,20 @@ class LocalSource extends Source {
   Future<void> removeFromPlaylist(String id, List<String> trackIds) async =>
       _saved((l) => l.remove(id, trackIds));
 
-  /// [from] and [to] are positions among the songs shown.
   @override
-  Future<void> movePlaylistTrack(String id, int from, int to) async => _saved((l) {
-    final p = l.playlist(id);
-    final shown = p == null ? const <int>[] : _present(p.tracks);
-    if (from < 0 || from >= shown.length || to < 0 || to >= shown.length) {
-      throw const ListsException('The playlist changed meanwhile. Try again.');
-    }
-    l.move(id, shown[from], shown[to]);
-  });
+  Future<void> movePlaylistTrack(String id, int from, int to) async =>
+      _saved((l) => l.move(id, from, to));
+
+  /// Files that were not there when they were needed.
+  final gone = <String>{};
 
   @override
   Future<AudioStream> stream(String id, {String quality = 'high'}) async {
     final e = _byPath[id];
     // FORK CHANGE: not existsSync, which freezes the window when a network drive is gone.
-    if (e == null || !await File(id).exists()) {
+    final there = e != null && await File(id).exists();
+    there ? gone.remove(id) : gone.add(id);
+    if (!there) {
       throw SourceError(SourceErrorKind.unavailable, L.localFileMovedOrDeleted);
     }
     return AudioStream(
