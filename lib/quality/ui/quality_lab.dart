@@ -8,6 +8,7 @@ import '../../l10n/danon.dart';
 import '../../music/local/local_source.dart';
 import '../../theme.dart';
 import '../../ui.dart';
+import '../../ui/settings_blocks.dart';
 import '../service.dart';
 import '../store.dart';
 import '../verdict.dart';
@@ -93,45 +94,40 @@ class _QualityLabTabState extends State<QualityLabTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _section(
+              SettingsBlock(
                 tr('Audio quality'),
-                Column(
-                  children: [
-                    _settingRow(
-                      tr('Analyze the library in the background'),
-                      Toggle(value: q.enabled, onChanged: q.setEnabled),
-                      hint: tr(
-                        'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.',
-                      ),
+                children: [
+                  SettingsRow(
+                    tr('Analyze the library in the background'),
+                    Toggle(value: q.enabled, onChanged: q.setEnabled),
+                    hint: tr(
+                      'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.',
                     ),
-                    if (q.busy || q.issue != null) ...[
-                      Container(height: 1, color: P.line),
-                      _progress(q),
-                    ],
-                    Container(height: 1, color: P.line),
-                    SizedBox(
-                      height: 72,
-                      child: Row(
-                        children: [
+                  ),
+                  if (q.busy || q.issue != null)
+                    _progress(q),
+                  SizedBox(
+                    height: 72,
+                    child: Row(
+                      children: [
+                        Btn(
+                          label: tr('Analyze everything again'),
+                          size: BtnSize.m,
+                          enabled: s.total > 0,
+                          onTap: q.analyzeEverything,
+                        ),
+                        if (s.failed > 0) ...[
+                          const SizedBox(width: 10),
                           Btn(
-                            label: tr('Analyze everything again'),
+                            label: tr('Retry {0} failed', [s.failed]),
                             size: BtnSize.m,
-                            enabled: s.total > 0,
-                            onTap: q.analyzeEverything,
+                            onTap: q.retryFailed,
                           ),
-                          if (s.failed > 0) ...[
-                            const SizedBox(width: 10),
-                            Btn(
-                              label: tr('Retry {0} failed', [s.failed]),
-                              size: BtnSize.m,
-                              onTap: q.retryFailed,
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 28),
               tx(tr('Your library'), 20, w: w700, f: F.semi),
@@ -183,42 +179,6 @@ class _QualityLabTabState extends State<QualityLabTab> {
       },
     );
   }
-
-  Widget _section(String title, Widget child) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      tx(title, 20, w: w700, f: F.semi),
-      const SizedBox(height: 10),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        decoration: squircle(24, color: P.surface),
-        child: child,
-      ),
-    ],
-  );
-
-  Widget _settingRow(String label, Widget right, {String hint = ''}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 18),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              tx(label, 15, w: w700),
-              if (hint.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                tx(hint, 12, w: w500, c: P.faint, lines: null, h: 1.4),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        right,
-      ],
-    ),
-  );
 
   Widget _progress(QualityService q) {
     final total = q.progressTotal;

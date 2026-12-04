@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../data.dart';
 import '../../l10n/danon.dart';
+import '../../state.dart';
 import '../../theme.dart';
 import '../../ui.dart';
 import '../service.dart';
@@ -41,9 +42,9 @@ class QualityPill extends StatelessWidget {
   }
 }
 
-/// The quality badge of a track in a list. Shows nothing for tracks that are not in the
-/// local library (or not analysed yet); [slot] reserves a fixed width at the right so
-/// the badges of a list line up.
+/// The quality badge of a track in a list, or "Missing" when its file is. Shows nothing for
+/// tracks that are not in the local library (or not analysed yet); [slot] reserves a fixed
+/// width at the right so the badges of a list line up.
 class QualityBadge extends StatelessWidget {
   const QualityBadge({super.key, required this.track, this.slot = 0, this.trailing = 0});
 
@@ -65,7 +66,9 @@ class QualityBadge extends StatelessWidget {
         final v = q.enabled || q.recordOf(ref.id) != null
             ? q.recordOf(ref.id)?.verdict
             : null;
-        final pill = v == null
+        final pill = context.appRead.isMissing(ref)
+            ? QualityPill(label: tr('Missing'), color: qualityColor(VerdictLevel.warn))
+            : v == null
             ? null
             : QualityPill(
                 label: tr(v.shortLabel),
