@@ -20,6 +20,8 @@ const frenchUi = <String, String>{
       "Ce lien n'est pas sécurisé ({0}). Utilisez-en un qui commence par https://",
   'Liked Songs': 'Titres aimés',
   'This playlist no longer exists.': "Cette playlist n'existe plus.",
+  'Not in the library': 'Absent de la bibliothèque',
+  'Missing': 'Introuvable',
   'Cancel': 'Annuler',
   'Try again': 'Réessayer',
 
