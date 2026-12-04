@@ -67,21 +67,11 @@ jobs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      # TRIAL ONLY, to be put back: the 3.50 branch of Flutter with the fix for the NVIDIA
-      # driver crash (flutter/flutter#196897), not released yet.
-      - name: Flutter 3.50 branch with the Windows driver crash fix
-        run: |
-          git clone --filter=blob:none --branch flutter-3.50-candidate.0 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          git -C "$RUNNER_TEMP/flutter" checkout 585c4cfb06f0a5de26f31c5ae57ffca3a2146a25
-          git -C "$RUNNER_TEMP/flutter" log -1 --oneline
-          git -C "$RUNNER_TEMP/flutter" log --oneline -30 | grep -i "multithread protection"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Prepare Flutter
-        run: |
-          flutter config --no-analytics
-          flutter --version
-          flutter precache --windows
-          flutter pub get
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
 
       - id: v
         name: Version from pubspec.yaml
