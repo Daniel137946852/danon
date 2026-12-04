@@ -96,10 +96,6 @@ class QualityService extends ChangeNotifier {
       math.max(1, math.min(3, Platform.numberOfProcessors ~/ 4));
 
   bool get busy => _queue.isNotEmpty || _running.isNotEmpty;
-  int get waitingCount => _queue.length + _running.length;
-
-  /// Path of the files being analysed right now.
-  Iterable<String> get analysing => _running;
 
   /// Tracks of the local library, for the Lab page.
   Iterable<LocalEntry> get libraryEntries => _entries.values;
@@ -386,9 +382,6 @@ class QualityService extends ChangeNotifier {
     _enqueueMissing(retryFailed: true);
     notifyListeners();
   }
-
-  /// How many files have an analysis (or a recorded failure).
-  int get recordCount => _records.length;
 
   /// The analysed files that are not at their path any more. Checked in the background:
   /// a disconnected network drive can make a file check slow.
