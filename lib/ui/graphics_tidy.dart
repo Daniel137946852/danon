@@ -16,7 +16,7 @@ class GraphicsTidy {
     this.quiet = const Duration(seconds: 3),
     this.frames = 60,
     this.spacing = const Duration(milliseconds: 50),
-    this.rest = const Duration(minutes: 1),
+    this.rest = const Duration(seconds: 20),
   });
 
   /// How long without a frame before the extra ones are drawn (up to twice this).
