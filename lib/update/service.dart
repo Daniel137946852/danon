@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../l10n/danon.dart';
 import '../log.dart';
 import '../net/proxy.dart';
 import '../state.dart';
@@ -183,7 +184,7 @@ class SelfUpdate extends ChangeNotifier {
     if (!Platform.isWindows) return;
     if (after != null) {
       AppLog.write('I', 'update: restarted as $appVersion (was ${after.from})');
-      Timer(const Duration(seconds: 2), () => showToast('Danon was updated to $appVersion'));
+      Timer(const Duration(seconds: 2), () => showToast(tr('Danon was updated to {0}', [appVersion])));
     }
     Timer(const Duration(seconds: 20), () {
       try {
