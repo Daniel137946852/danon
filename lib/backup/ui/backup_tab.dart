@@ -214,10 +214,27 @@ class _BackupTabState extends State<BackupTab> {
     return null;
   }
 
+  /// One line per plugin of a backup: what it asks to reach and to start.
+  static String _pluginList(List<BackupPlugin> plugins) {
+    String some(List<String> what, String any) => what.contains('*')
+        ? any
+        : '${what.take(4).join(', ')}${what.length > 4 ? ' and ${what.length - 4} more' : ''}';
+    return [
+      for (final x in plugins.take(8))
+        '• ${x.name}: ${[
+          if (x.programs.isNotEmpty) 'asks to start ${some(x.programs, 'any program')}',
+          if (x.network.isNotEmpty) 'connects to ${some(x.network, 'any site')}',
+          if (x.programs.isEmpty && x.network.isEmpty) 'no network, no programs',
+        ].join('; ')}',
+      if (plugins.length > 8) '• and ${plugins.length - 8} more',
+    ].join('\n');
+  }
+
   Future<bool> _confirm({
     required String title,
     required String text,
     required String ok,
+    String cancel = 'Cancel',
     bool danger = false,
   }) {
     final done = Completer<bool>();
@@ -241,7 +258,7 @@ class _BackupTabState extends State<BackupTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Btn(label: 'Cancel', onTap: close),
+              Btn(label: cancel, onTap: close),
               const SizedBox(width: 10),
               Btn(
                 label: ok,
@@ -336,6 +353,22 @@ class _BackupTabState extends State<BackupTab> {
       ok: 'Continue',
     );
     if (!ok || !mounted) return;
+    // Plugins are programs: they come only with a yes of their own.
+    var withPlugins = false;
+    if (info.plugins.isNotEmpty) {
+      withPlugins = await _confirm(
+        title: 'Restore its plugins too?',
+        text:
+            'Plugins are programs made by other people, and they run as soon as Danon starts. '
+            'Say yes only if this backup is yours, or if you trust whoever made it.\n\n'
+            '${_pluginList(info.plugins)}\n\n'
+            'They replace the plugins you have now. The right to start programs and to update by '
+            'themselves stays off until you turn it on again in Settings > Plugins.',
+        ok: 'Restore plugins',
+        cancel: 'Leave them out',
+      );
+      if (!mounted) return;
+    }
     String? dest;
     if (m.files.isNotEmpty) {
       dest = await getDirectoryPath(confirmButtonText: 'Put the music here');
@@ -344,7 +377,12 @@ class _BackupTabState extends State<BackupTab> {
     final res = await _run(
       'Restoring',
       startRestore(
-        RestoreOptions(zipPath: path, supportDir: _support, musicDestination: dest),
+        RestoreOptions(
+          zipPath: path,
+          supportDir: _support,
+          musicDestination: dest,
+          withPlugins: withPlugins,
+        ),
       ),
     );
     if (res == null) return;
