@@ -2,12 +2,16 @@
   {
     "version": "3.2.2",
     "date": "2026-12-04",
-    "summary": "A security fix for restoring backups.",
+    "summary": "A security fix for restoring backups, and settings that survive a crash.",
     "fixed": [
       {
         "title": "Backups cannot give rights any more",
         "text": "Restoring a backup made by someone else could let a plugin inside it start programs without asking. Plugins now need a yes of their own, and they come back without the right to start programs or update by themselves. Until you update, only restore your own backups.",
         "jump": { "label": "Backup", "path": "/settings/backup" }
+      },
+      {
+        "title": "Settings that survive a crash",
+        "text": "A crash or a power cut while a setting was being saved could make Danon forget all of them, music folders included. They are now saved in one go, and the last good version is kept."
       }
     ]
   },
