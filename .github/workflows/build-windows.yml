@@ -21,6 +21,10 @@ on:
         description: "Create a draft release (only from main)"
         type: boolean
         default: false
+      measure:
+        description: "Build for measuring (slower, with Flutter's tools in it: not for use)"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -96,14 +100,14 @@ jobs:
         run: python scripts/verify-media-kit-libmpv.py x64 --build-root build/windows/x64
 
       - name: Build
-        run: flutter build windows --release --build-name "${{ steps.v.outputs.version }}" --build-number "${{ steps.v.outputs.build }}"
+        run: flutter build windows --${{ inputs.measure && 'profile' || 'release' }} --build-name "${{ steps.v.outputs.version }}" --build-number "${{ steps.v.outputs.build }}"
 
       - name: Package
         run: |
-          BUILD_DIR="build/windows/x64/runner/Release"
+          BUILD_DIR="build/windows/x64/runner/${{ inputs.measure && 'Profile' || 'Release' }}"
           test -f "$BUILD_DIR/Danon.exe"
           mkdir -p dist
-          NAME="Danon-${{ steps.v.outputs.version }}-windows-x64-portable"
+          NAME="Danon-${{ steps.v.outputs.version }}-windows-x64-${{ inputs.measure && 'measure' || 'portable' }}"
           # Strongest setting of the ordinary zip method (Deflate, which Danon's updater and
           # Windows both read): a smaller download.
           (cd "$BUILD_DIR" && 7z a -tzip -mm=Deflate -mx=9 "$GITHUB_WORKSPACE/dist/$NAME.zip" .)
@@ -121,7 +125,7 @@ jobs:
     name: Draft release
     if: >-
       github.ref_type == 'tag' ||
-      (github.event_name == 'workflow_dispatch' && inputs.release && github.ref_name == 'main')
+      (github.event_name == 'workflow_dispatch' && inputs.release && !inputs.measure && github.ref_name == 'main')
     needs: [checks, windows]
     runs-on: ubuntu-24.04
     permissions:
