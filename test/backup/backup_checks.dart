@@ -19,9 +19,9 @@ import 'package:yesplaymusic/backup/restore.dart';
 import 'package:yesplaymusic/quality/analysis.dart';
 import 'package:yesplaymusic/quality/store.dart';
 import 'package:yesplaymusic/quality/verdict.dart';
-import 'package:yesplaymusic/quality/wav.dart';
 
 import '../quality/demo_signals.dart';
+import '../quality/wav.dart';
 
 const _audio = ['.mp3', '.flac', '.m4a', '.ogg', '.opus', '.wav'];
 
