@@ -1,49 +1,96 @@
 [
   {
     "version": "3.2.2",
-    "date": "2026-12-04",
-    "summary": "Security fixes for plugins, backups and MCP, settings that survive a crash, and music that no longer stops on a missing file.",
+    "date": "2026-12-05",
+    "summary": "Security fixes for plugins, backups and MCP, settings that survive a crash, music that no longer stops on a missing file, and Danon's own pages in French.",
+    "fr": { "summary": "Des corrections de sécurité pour les plugins, les sauvegardes et le MCP, des paramètres qui survivent à un plantage, une musique qui ne s'arrête plus sur un fichier manquant, et les pages de Danon en français." },
+    "new": [
+      {
+        "title": "In French",
+        "text": "The pages, messages and release notes Danon adds now follow the language of the app in French. They stay in English in the other languages.",
+        "fr": {
+          "title": "En français",
+          "text": "Les pages, messages et notes de version ajoutés par Danon suivent maintenant la langue de l'application en français. Ils restent en anglais dans les autres langues."
+        }
+      }
+    ],
     "changed": [
       {
         "title": "Lighter volume",
-        "text": "Moving the volume only updates its own button, instead of every page."
+        "text": "Moving the volume only updates its own button, instead of every page.",
+        "fr": {
+          "title": "Un volume plus léger",
+          "text": "Changer le volume ne met à jour que son propre bouton, au lieu de toutes les pages."
+        }
       }
     ],
     "fixed": [
       {
         "title": "Backups cannot give rights any more",
         "text": "Restoring a backup made by someone else could let a plugin inside it start programs without asking. Plugins now need a yes of their own, and they come back without the right to start programs or update by themselves. Until you update, only restore your own backups.",
+        "fr": {
+          "title": "Les sauvegardes ne donnent plus de droits",
+          "text": "Restaurer une sauvegarde faite par quelqu'un d'autre pouvait laisser un plugin lancer des programmes sans demander. Les plugins demandent maintenant un accord à part, et reviennent sans le droit de lancer des programmes ni de se mettre à jour tout seuls. Tant que vous n'avez pas mis à jour, ne restaurez que vos propres sauvegardes."
+        },
         "jump": { "label": "Backup", "path": "/settings/backup" }
       },
       {
         "title": "Settings that survive a crash",
-        "text": "A crash or a power cut while a setting was being saved could make Danon forget all of them, music folders included. They are now saved in one go, and the last good version is kept."
+        "text": "A crash or a power cut while a setting was being saved could make Danon forget all of them, music folders included. They are now saved in one go, and the last good version is kept.",
+        "fr": {
+          "title": "Des paramètres qui survivent à un plantage",
+          "text": "Un plantage ou une coupure de courant pendant l'enregistrement d'un paramètre pouvait faire oublier à Danon tous les autres, dossiers musicaux compris. Ils sont maintenant enregistrés d'un seul coup, et la dernière bonne version est gardée."
+        }
       },
       {
         "title": "Links only open web pages",
-        "text": "The \"Get\" link in a plugin's settings, or a music folder brought back by a backup, could start a program with one click. Danon now only opens web pages and folders."
+        "text": "The \"Get\" link in a plugin's settings, or a music folder brought back by a backup, could start a program with one click. Danon now only opens web pages and folders.",
+        "fr": {
+          "title": "Les liens n'ouvrent que des pages web",
+          "text": "Le lien « Obtenir » dans les paramètres d'un plugin, ou un dossier musical venu d'une sauvegarde, pouvait lancer un programme en un clic. Danon n'ouvre plus que des pages web et des dossiers."
+        }
       },
       {
         "title": "Plugins that may run programs ask before updating",
         "text": "With automatic updates on, a new version of such a plugin was installed without asking and kept the right to run programs. It now waits for you on the Plugins page.",
+        "fr": {
+          "title": "Les plugins qui lancent des programmes demandent avant de se mettre à jour",
+          "text": "Avec les mises à jour automatiques, une nouvelle version d'un tel plugin s'installait sans demander et gardait le droit de lancer des programmes. Elle vous attend maintenant sur la page Plugins."
+        },
         "jump": { "label": "Plugins", "path": "/settings/plugins" }
       },
       {
         "title": "Plugins come from where they say",
-        "text": "A doctored GitHub link could install a plugin from another folder or computer while showing a repository you trust, and move that folder away. Links that start with http:// are refused too: the plugin could be swapped on its way."
+        "text": "A doctored GitHub link could install a plugin from another folder or computer while showing a repository you trust, and move that folder away. Links that start with http:// are refused too: the plugin could be swapped on its way.",
+        "fr": {
+          "title": "Les plugins viennent bien de là où ils le disent",
+          "text": "Un lien GitHub truqué pouvait installer un plugin depuis un autre dossier ou ordinateur tout en affichant un dépôt de confiance, et déplacer ce dossier. Les liens qui commencent par http:// sont aussi refusés : le plugin pouvait être échangé en chemin."
+        }
       },
       {
         "title": "MCP asks for a token",
         "text": "Once turned on, the MCP server could be used by any program on the computer, and by plugins with network access. It now asks for a token from the start: copy the configuration again from its page. If you had already set it up, turn \"Require Bearer Token\" on yourself.",
+        "fr": {
+          "title": "Le MCP demande un token",
+          "text": "Une fois activé, le serveur MCP pouvait être utilisé par n'importe quel programme de l'ordinateur, et par les plugins ayant accès au réseau. Il demande maintenant un token dès le départ : recopiez la configuration depuis sa page. Si vous l'aviez déjà configuré, activez vous-même « Exiger un Bearer Token »."
+        },
         "jump": { "label": "MCP", "path": "/settings/mcp" }
       },
       {
         "title": "Missing files no longer stop the music",
-        "text": "A deleted, moved or damaged file is passed over, and the next track plays. If a whole drive is unplugged, the music stops and the queue keeps its place."
+        "text": "A deleted, moved or damaged file is passed over, and the next track plays. If a whole drive is unplugged, the music stops and the queue keeps its place.",
+        "fr": {
+          "title": "Un fichier manquant n'arrête plus la musique",
+          "text": "Un fichier supprimé, déplacé ou abîmé est passé, et le titre suivant est lu. Si tout un disque est débranché, la musique s'arrête et la file d'attente garde sa place."
+        }
       },
       {
         "title": "The Find Plugins button",
-        "text": "On Windows it opened the Documents folder instead of the web page."
+        "text": "On Windows it opened the Documents folder instead of the web page.",
+        "fr": {
+          "title": "Le bouton Rechercher des plugins",
+          "text": "Sous Windows, il ouvrait le dossier Documents au lieu de la page web."
+        }
       }
     ]
   },
@@ -51,60 +98,109 @@
     "version": "3.2.1",
     "date": "2026-12-04",
     "summary": "Your local files now keep their hearts and can go into playlists, one more kind of lossy source is detected, and Danon is lighter.",
-    "changed": [
-      {
-        "title": "Lighter while you do something else",
-        "text": "Minimised, closed to the tray or left behind other windows, Danon gives most of its memory back to Windows. It frees graphics memory once the window is still, and the little moving bars only listen to the sound output while they are on screen."
-      },
-      {
-        "title": "Much less memory while analyzing",
-        "text": "Tracks are now measured while they are read, instead of being loaded whole. The results are the same."
-      },
-      {
-        "title": "Smaller download and program",
-        "text": "An updater that was shipped but never used (WinSparkle) is gone, the icon takes less room (same picture) and the package is compressed harder."
-      },
-      {
-        "title": "Big libraries",
-        "text": "During a long first analysis the results are written less often, the Audio quality page sorts faster, and backups and restores of thousands of analyses are several times quicker."
-      }
-    ],
+    "fr": { "summary": "Vos fichiers locaux gardent maintenant leurs cœurs et peuvent aller dans des playlists, une source avec perte de plus est détectée, et Danon est plus léger." },
     "new": [
       {
         "title": "Likes and playlists for local files",
-        "text": "Hearts on songs and albums are saved, liked songs appear as a \"Liked Songs\" playlist, and \"Add to playlist\" in a track's menu creates and fills your own playlists."
+        "text": "Hearts on songs and albums are saved, liked songs appear as a \"Liked Songs\" playlist, and \"Add to playlist\" in a track's menu creates and fills your own playlists.",
+        "fr": {
+          "title": "« J'aime » et playlists pour les fichiers locaux",
+          "text": "Les cœurs des titres et des albums sont enregistrés, les titres aimés apparaissent dans une playlist « Titres aimés », et « Ajouter à une playlist » dans le menu d'un titre crée et remplit vos propres playlists."
+        }
       },
       {
         "title": "Backed up with the rest",
         "text": "Backups carry your likes and playlists, and both follow your music when you find moved files again.",
+        "fr": {
+          "title": "Sauvegardés avec le reste",
+          "text": "Les sauvegardes contiennent vos titres aimés et vos playlists, et les deux suivent votre musique quand vous retrouvez des fichiers déplacés."
+        },
         "jump": { "label": "Backup", "path": "/settings/backup" }
+      }
+    ],
+    "changed": [
+      {
+        "title": "Lighter while you do something else",
+        "text": "Minimised, closed to the tray or left behind other windows, Danon gives most of its memory back to Windows. It frees graphics memory once the window is still, and the little moving bars only listen to the sound output while they are on screen.",
+        "fr": {
+          "title": "Plus léger pendant que vous faites autre chose",
+          "text": "Réduit, fermé près de l'horloge ou caché derrière d'autres fenêtres, Danon rend la plus grande partie de sa mémoire à Windows. Il libère la mémoire graphique dès que la fenêtre ne bouge plus, et les petites barres animées n'écoutent le son que lorsqu'elles sont à l'écran."
+        }
+      },
+      {
+        "title": "Much less memory while analyzing",
+        "text": "Tracks are now measured while they are read, instead of being loaded whole. The results are the same.",
+        "fr": {
+          "title": "Beaucoup moins de mémoire pendant l'analyse",
+          "text": "Les titres sont maintenant mesurés pendant leur lecture, au lieu d'être chargés en entier. Les résultats sont les mêmes."
+        }
+      },
+      {
+        "title": "Smaller download and program",
+        "text": "An updater that was shipped but never used (WinSparkle) is gone, the icon takes less room (same picture) and the package is compressed harder.",
+        "fr": {
+          "title": "Un téléchargement et un programme plus petits",
+          "text": "Un outil de mise à jour livré mais jamais utilisé (WinSparkle) est parti, l'icône prend moins de place (même image) et le paquet est mieux compressé."
+        }
+      },
+      {
+        "title": "Big libraries",
+        "text": "During a long first analysis the results are written less often, the Audio quality page sorts faster, and backups and restores of thousands of analyses are several times quicker.",
+        "fr": {
+          "title": "Grandes bibliothèques",
+          "text": "Pendant une longue première analyse, les résultats sont écrits moins souvent, la page Qualité audio trie plus vite, et sauvegarder ou restaurer des milliers d'analyses est plusieurs fois plus rapide."
+        }
       }
     ],
     "fixed": [
       {
         "title": "Resting in the tray",
-        "text": "Closed to the tray, the hidden window was still being animated, which cost more processor time than showing it. It now rests as when minimised."
+        "text": "Closed to the tray, the hidden window was still being animated, which cost more processor time than showing it. It now rests as when minimised.",
+        "fr": {
+          "title": "Au repos près de l'horloge",
+          "text": "Fermée près de l'horloge, la fenêtre cachée était encore animée, ce qui coûtait plus au processeur que de l'afficher. Elle se repose maintenant comme lorsqu'elle est réduite."
+        }
       },
       {
         "title": "WAV titles and lengths",
-        "text": "Some WAV files showed unreadable titles (accents, Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, so do accented AIFF names, and a queue saved earlier is put right."
+        "text": "Some WAV files showed unreadable titles (accents, Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, so do accented AIFF names, and a queue saved earlier is put right.",
+        "fr": {
+          "title": "Titres et durées des WAV",
+          "text": "Certains fichiers WAV affichaient des titres illisibles (accents, arabe, lettres stylées, emojis) ou une durée de 0:00. Les deux se lisent maintenant correctement, tout comme les accents des AIFF, et une file d'attente déjà enregistrée est corrigée."
+        }
       },
       {
         "title": "Big libraries at the first start",
-        "text": "With hundreds of albums, the very first scan could close the app or leave it stuck on some NVIDIA graphics cards. The cover colours are now worked out on the processor; a few new ones may differ very slightly."
+        "text": "With hundreds of albums, the very first scan could close the app or leave it stuck on some NVIDIA graphics cards. The cover colours are now worked out on the processor; a few new ones may differ very slightly.",
+        "fr": {
+          "title": "Grandes bibliothèques au premier démarrage",
+          "text": "Avec des centaines d'albums, la toute première analyse pouvait fermer l'application ou la bloquer avec certaines cartes graphiques NVIDIA. Les couleurs des pochettes sont maintenant calculées par le processeur ; quelques nouvelles peuvent être très légèrement différentes."
+        }
       },
       {
         "title": "No more crash on quitting",
-        "text": "\"Quit Danon\" and the restart of an update ended in a silent crash of the closing program. It now closes properly. (Updating from 3.2.0 still ends that way one last time; nothing is lost.)"
+        "text": "\"Quit Danon\" and the restart of an update ended in a silent crash of the closing program. It now closes properly. (Updating from 3.2.0 still ends that way one last time; nothing is lost.)",
+        "fr": {
+          "title": "Plus de plantage en quittant",
+          "text": "« Quitter Danon » et le redémarrage d'une mise à jour finissaient par un plantage silencieux. Le programme se ferme maintenant correctement. (La mise à jour depuis la 3.2.0 finit encore ainsi une dernière fois ; rien n'est perdu.)"
+        }
       },
       {
         "title": "A lossy source hidden by loud bursts",
         "text": "Some very loud tracks were called Hi-Res although they stop sharply almost all the time. They are now marked \"Suspect lossless\". Your tracks are analysed once more after this update.",
+        "fr": {
+          "title": "Une source avec perte cachée par des pics forts",
+          "text": "Certains titres très forts étaient dits Hi-Res alors qu'ils s'arrêtent net presque tout le temps. Ils sont maintenant marqués « Lossless suspect ». Vos titres sont analysés une fois de plus après cette mise à jour."
+        },
         "jump": { "label": "Audio quality", "path": "/settings/quality" }
       },
       {
         "title": "Release notes read as text",
-        "text": "The notes of a newer version no longer show formatting symbols in the update card."
+        "text": "The notes of a newer version no longer show formatting symbols in the update card.",
+        "fr": {
+          "title": "Des notes de version lisibles",
+          "text": "Les notes d'une nouvelle version n'affichent plus de symboles de mise en forme."
+        }
       }
     ]
   },
@@ -112,47 +208,79 @@
     "version": "3.2.0",
     "date": "2026-12-03",
     "summary": "The first Danon release, built on YesPlayMusic 3.1.1: it tells you what your music files really contain, it can back up and restore your library, and it updates itself in one click.",
+    "fr": { "summary": "La première version de Danon, basée sur YesPlayMusic 3.1.1 : elle vous dit ce que contiennent vraiment vos fichiers de musique, elle sait sauvegarder et restaurer votre bibliothèque, et elle se met à jour en un clic." },
     "new": [
       {
         "title": "Real audio quality analysis",
         "text": "Every local track is measured (spectrum, lowpass cutoff, bit depth, dynamics) and gets a badge: Lossless, Hi-Res, MP3 128, Fake lossless... Click a badge for the spectrogram and the reasons.",
+        "fr": {
+          "title": "Une vraie analyse de la qualité audio",
+          "text": "Chaque titre local est mesuré (spectre, coupure des aigus, profondeur, dynamique) et reçoit un badge : Lossless, Hi-Res, MP3 128, Faux lossless... Cliquez sur un badge pour voir le spectrogramme et les raisons."
+        },
         "jump": { "label": "Audio quality", "path": "/settings/quality" }
       },
       {
         "title": "Audio quality Lab",
         "text": "One place to see what your whole library really contains, with filters for authentic, lossy, and fake or re-encoded files.",
+        "fr": {
+          "title": "La page Qualité audio",
+          "text": "Un seul endroit pour voir ce que contient vraiment toute votre bibliothèque, avec des filtres pour les fichiers authentiques, avec perte, et faux ou réencodés."
+        },
         "jump": { "label": "Audio quality", "path": "/settings/quality" }
       },
       {
         "title": "Backup, restore and moved files",
         "text": "Back up your settings and analyses (and, if you want, your plugins and your music) in one .zip. Restore it safely after a reset or on another computer. After moving your music, find it again: its analyses follow the files.",
+        "fr": {
+          "title": "Sauvegarde, restauration et fichiers déplacés",
+          "text": "Sauvegardez vos paramètres et vos analyses (et, si vous voulez, vos plugins et votre musique) dans un seul .zip. Restaurez-le sans risque après une réinstallation ou sur un autre ordinateur. Après avoir déplacé votre musique, retrouvez-la : ses analyses suivent les fichiers."
+        },
         "jump": { "label": "Backup", "path": "/settings/backup" }
       },
       {
         "title": "Online lyrics, if you want them",
         "text": "Danon can look up synced lyrics on lrclib.net for local tracks that have none. It is off by default, sends only the artist, title, album and length of the track, and keeps what it finds on your computer.",
+        "fr": {
+          "title": "Des paroles en ligne, si vous voulez",
+          "text": "Danon peut chercher des paroles synchronisées sur lrclib.net pour les titres locaux qui n'en ont pas. C'est désactivé par défaut, seuls l'artiste, le titre, l'album et la durée sont envoyés, et ce qui est trouvé reste sur votre ordinateur."
+        },
         "jump": { "label": "Settings", "path": "/settings/general" }
       },
       {
         "title": "What's New and one-click updates",
         "text": "This page, a dot on the What's New button until you have read it, and a notice when a newer Danon is published. Click Update now: Danon downloads it from GitHub, checks it, replaces its files and restarts. Nothing is downloaded before your click.",
+        "fr": {
+          "title": "Nouveautés et mises à jour en un clic",
+          "text": "Cette page, un point sur le bouton Nouveautés tant que vous ne l'avez pas lue, et un avis quand une nouvelle version de Danon est publiée. Cliquez sur Mettre à jour : Danon la télécharge depuis GitHub, la vérifie, remplace ses fichiers et redémarre. Rien n'est téléchargé avant votre clic."
+        },
         "jump": { "label": "What's New", "path": "/settings/whatsNew" }
       }
     ],
     "changed": [
       {
         "title": "Its own name and data folders",
-        "text": "Danon keeps its settings, library index and cache apart from YesPlayMusic, so the two can be installed side by side."
+        "text": "Danon keeps its settings, library index and cache apart from YesPlayMusic, so the two can be installed side by side.",
+        "fr": {
+          "title": "Son propre nom et ses propres dossiers",
+          "text": "Danon garde ses paramètres, son index de bibliothèque et son cache à part de YesPlayMusic : les deux peuvent être installés côte à côte."
+        }
       },
       {
         "title": "No usage statistics",
-        "text": "Nothing about how you use the app is ever sent."
+        "text": "Nothing about how you use the app is ever sent.",
+        "fr": {
+          "title": "Aucune statistique d'utilisation",
+          "text": "Rien de ce que vous faites dans l'application n'est jamais envoyé."
+        }
       },
       {
         "title": "Updates come from Danon",
-        "text": "Update checks look at Danon's own releases, not YesPlayMusic's."
+        "text": "Update checks look at Danon's own releases, not YesPlayMusic's.",
+        "fr": {
+          "title": "Les mises à jour viennent de Danon",
+          "text": "La vérification regarde les versions de Danon, pas celles de YesPlayMusic."
+        }
       }
-    ],
-    "fixed": []
+    ]
   }
 ]
