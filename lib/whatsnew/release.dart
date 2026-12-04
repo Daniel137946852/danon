@@ -48,8 +48,27 @@ class LatestRelease {
   final String published;
 }
 
-/// Longest release text kept.
-const int maxReleaseNotes = 4000;
+/// Longest release text kept (all its languages).
+const int maxReleaseNotes = 12000;
+
+/// The languages a release text is written in, each under a `## <name>` heading. The first
+/// one is French: Danon 3.2.1 and older show the start of the whole text.
+const Map<String, String> noteLanguages = {'fr': 'Français', 'en': 'English'};
+
+/// The part of the release text [notes] written in [language], in English when it has none,
+/// and all of it when it is not divided by language.
+String notesIn(String language, String notes) {
+  final parts = <String, List<String>>{};
+  List<String>? part;
+  for (final line in notes.split('\n')) {
+    for (final MapEntry(:key, :value) in noteLanguages.entries) {
+      if (line.trim() == '## $value') part = parts[key] = [];
+    }
+    part?.add(line);
+  }
+  final own = parts[language] ?? parts['en'];
+  return own == null ? notes : own.skip(1).join('\n').trim();
+}
 
 /// Reads GitHub's answer for `releases/latest`. Returns null when it holds no usable release
 /// (no tag, a draft or a pre-release). [fallbackPage] is used when the answer has no safe
