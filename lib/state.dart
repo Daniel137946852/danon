@@ -1906,7 +1906,39 @@ class AppState extends ChangeNotifier {
   }
 
   /// The window came to the front.
-  void onAppResume() => _refreshLibraryIfShown();
+  void onAppResume() {
+    _refreshLibraryIfShown();
+    _findFoldersAgain().ignore(); // FORK CHANGE
+  }
+
+  /// FORK CHANGE: whether the file of a local [track] is missing, as far as is known: it was not
+  /// there when it was needed, or its folder could not be read (an unplugged drive).
+  bool isMissing(m.Track track) =>
+      track.source == 'local' &&
+      ((local?.gone.contains(track.id) ?? false) ||
+          unreadableFolders.any((f) => p.isWithin(f, track.id)));
+
+  bool _findingFolders = false;
+
+  /// FORK CHANGE: a music folder that could not be read can be again (its drive was plugged back
+  /// in): its songs are ready without asking for a scan.
+  Future<void> _findFoldersAgain() async {
+    if (_findingFolders || scanning || unreadableFolders.isEmpty) return;
+    _findingFolders = true;
+    try {
+      for (final f in unreadableFolders) {
+        try {
+          await Directory(f).list().isEmpty;
+        } on FileSystemException {
+          continue;
+        }
+        await loadLibrary();
+        break;
+      }
+    } finally {
+      _findingFolders = false;
+    }
+  }
 
   /// Reloads the current source's library.
   void reloadLibrary() {

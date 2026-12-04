@@ -9,7 +9,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -36,16 +35,6 @@ Uri? get _testApi {
 }
 
 Uri get _latestApi => _testApi ?? Uri.parse('https://api.github.com/repos/$_repo/releases/latest');
-
-/// Intel and Windows ARM64 use separate feeds; Apple Silicon and Windows x64
-/// keep the existing feed URLs for compatibility with already installed apps.
-/// (Only upstream's release pipeline still needs these names.)
-String appcastFileName(Abi abi) => switch (abi) {
-  Abi.macosX64 => 'appcast-macos-x64.xml',
-  Abi.macosArm64 => 'appcast-macos.xml',
-  Abi.windowsArm64 => 'appcast-windows-arm64.xml',
-  _ => 'appcast-windows.xml',
-};
 
 class Updater extends ChangeNotifier {
   Updater._();
