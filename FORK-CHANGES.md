@@ -282,6 +282,13 @@ web address is not shown (`lib/pages/plugin_settings.dart`). Web addresses no lo
 either: it opens the Documents folder when one holds a `=` (the Find Plugins button) and cuts it at a comma.
 `host.openURL` (`lib/plugin/runtime.dart`) uses the same code. Test: `test/system_test.dart`.
 
+## Fixed: silent updates of plugins that may run programs
+
+`lib/state.dart` (`_autoUpdatePlugins`): a plugin with both "Run local programs" and "Update Automatically" on
+got any new version that asked for no new permission, with the right to run programs. It now waits on the
+Plugins page like the versions that ask for more. Its settings say so (`lib/pages/plugin_settings.dart`); the
+choice comes back when the right is taken away. Test: `test/plugin/auto_update_test.dart`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
