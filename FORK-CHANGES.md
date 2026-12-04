@@ -225,6 +225,22 @@ destroyed after `CoUninitialize`: the process ended with an access violation in
 `flutter_windows.dll`. The window is now destroyed before COM is closed, as the tray's Quit
 does.
 
+## Fixed: crash at the first scan of a big library (Windows)
+
+The first scan works out a colour for every album cover before showing the library. The
+engine decodes each cover and the colour code reads it back from the graphics card; with the
+hundreds of covers of a big library the NVIDIA driver (`nvwgf2umx.dll`) crashed with an access
+violation, or the scan never ended (seen with 250 albums on an RTX 4070 laptop, also in
+3.2.0 and with unchanged upstream code; not with a few dozen albums).
+
+- `lib/windows_thumbnail.dart` (new): the 48x48 copy is made by the Windows Imaging Component,
+  on the processor, in a background isolate.
+- `lib/cover_color.dart`: uses it on Windows; the engine's way stays for other systems and for
+  pictures Windows cannot read. The colour algorithm is unchanged. Resizing differs a little:
+  on a sample of 27 covers, 25 colours were the same within 16/255, one differed by 19 and one
+  cover with two equally strong colours got the other one. Colours already cached are kept.
+- `tool/thumbnail_check.dart` (Windows).
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
