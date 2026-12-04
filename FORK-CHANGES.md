@@ -316,6 +316,12 @@ choice comes back when the right is taken away. Test: `test/plugin/auto_update_t
 - `lib/music/local/local_source.dart`: looking for a file no longer freezes the window on a dead network drive.
 - Tests in `test/app/gapless_test.dart`. Tracks of plugins behave as before.
 
+## Changed: the volume only redraws its button
+
+`AppState.heard` (`lib/state.dart`): a volume change notified the whole app, about 5 ms of processor each time
+while the wheel or the bar sends dozens a second. It has its own notifier now, like the playback position,
+listened to by `VolumeSeg` (`lib/shell.dart`) and, on Linux, by `lib/media_session.dart`. Test: `test/app/volume_test.dart`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
