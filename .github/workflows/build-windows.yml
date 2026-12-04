@@ -9,6 +9,9 @@
 #   DRAFT release is created. Nothing is published until you press Publish on GitHub.
 #
 # No secrets are needed. The exe is not code-signed.
+#
+# The actions are pinned to a commit: a tag like v7 can be moved to other code by whoever
+# holds its account. To update one, take the commit of its new release.
 name: Build Windows
 
 on:
@@ -37,22 +40,23 @@ jobs:
     name: Analyze & test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y clang libglib2.0-dev pkg-config
-      - run: flutter pub get
+      # Stops when a package is not the one recorded in pubspec.lock.
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
       # The release text comes from assets/changelog.json (the same notes "What's New"
       # shows). It fails when the version in pubspec.yaml has no entry there.
       - name: Release notes from assets/changelog.json
         run: dart tool/release_notes.dart release-notes.md
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
           path: release-notes.md
@@ -66,8 +70,8 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -84,6 +88,9 @@ jobs:
           IFS=. read -r major minor patch <<< "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
+
+      # Stops when a package is not the one recorded in pubspec.lock.
+      - run: flutter pub get --enforce-lockfile
 
       - name: Verify media_kit libmpv archive
         run: python scripts/verify-media-kit-libmpv.py x64 --build-root build/windows/x64
@@ -104,7 +111,7 @@ jobs:
           cat "dist/$NAME.zip.sha256"
           ls -l dist
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Danon-windows-x64
           path: dist/*
@@ -120,11 +127,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: Danon-windows-x64
           path: dist
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: notes
