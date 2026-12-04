@@ -2721,7 +2721,7 @@ class AppState extends ChangeNotifier {
   bool muted = _prefs()['muted'] == true;
 
   /// FORK CHANGE: [effectiveVolume] for the widgets that show it, separate like [pos]: the wheel
-  /// and the bar change it dozens of times a second, and upstream rebuilt every page each time.
+  /// and the bar change it dozens of times a second, and upstream updated every page each time.
   late final ValueNotifier<double> heard = ValueNotifier(effectiveVolume);
   Timer? _volumeSave;
 
