@@ -608,4 +608,75 @@ void main() {
     expect(app.playing, isFalse);
     expect(engine.fade, 1);
   });
+
+  group('a local file that cannot be played is passed over', () {
+    late List<File> files;
+    late List<Track> songs;
+
+    setUp(() async {
+      final music = await Directory.systemTemp.createTemp('danon_missing_');
+      addTearDown(() => music.delete(recursive: true));
+      files = [
+        for (var n = 1; n <= 5; n++) wav(p.join(music.path, 'Song $n.wav'), ms: 180000),
+      ];
+      await app.sources.remove('local');
+      app.musicFolders = [music.path];
+      expect(await app.loadLibrary(), isTrue);
+      songs = [for (final f in files) _t(f.path)];
+    });
+
+    Future<void> playAt(int i) async {
+      app.playList(songs, start: i);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(engine.current, songs[i].key);
+    }
+
+    Future<void> expectPlaying(int i) async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(app.index, i);
+      expect(app.playing, isTrue);
+      expect(engine.current, songs[i].key);
+    }
+
+    test('deleted: at the end of a song and with next', () async {
+      await playAt(0);
+      files[1].deleteSync();
+      files[2].deleteSync();
+      engine.finish();
+      await expectPlaying(3);
+      files[4].deleteSync();
+      app.next(); // back to the start: the list repeats
+      await expectPlaying(0);
+    });
+
+    test('deleted: backwards with previous', () async {
+      await playAt(3);
+      files[2].deleteSync();
+      app.prev();
+      await expectPlaying(1);
+    });
+
+    test('everything gone: stops and keeps its place', () async {
+      await playAt(0);
+      for (final f in files) {
+        f.deleteSync();
+      }
+      app.next();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(app.playing, isFalse);
+      expect(app.index, 1);
+    });
+
+    test('damaged: mpv gave up on it', () async {
+      await playAt(0);
+      engine.onError!('Failed to recognize file format.');
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await expectPlaying(1);
+      // An error while a song plays changes nothing
+      engine.at(5);
+      engine.onError!('Error decoding audio.');
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await expectPlaying(1);
+    });
+  });
 }
