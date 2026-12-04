@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 
@@ -46,6 +47,9 @@ class McpServer {
 
   /// Sessions without a notification channel and no requests for this long are removed (checked on heartbeat). Tests can shorten it.
   static Duration sessionIdle = const Duration(minutes: 30);
+
+  /// FORK CHANGE: the largest request read; real ones are a few kilobytes.
+  static const maxBody = 4 << 20;
 
   McpConfig get config => _config;
   bool get running => _http != null;
@@ -190,9 +194,11 @@ class McpServer {
     }
 
     // 3. Optional Bearer token auth
-    if (_config.requireAuth && _config.token.isNotEmpty) {
+    // FORK CHANGE: a missing token lets nobody in, instead of everybody.
+    if (_config.requireAuth) {
       final auth = req.headers.value(HttpHeaders.authorizationHeader) ?? '';
-      if (!_constantTimeEquals(auth, 'Bearer ${_config.token}')) {
+      if (_config.token.isEmpty ||
+          !_constantTimeEquals(auth, 'Bearer ${_config.token}')) {
         res.statusCode = HttpStatus.unauthorized;
         res.headers.contentType = ContentType.json;
         res.write(jsonEncode({'error': 'Unauthorized: invalid Bearer token'}));
@@ -318,7 +324,29 @@ class McpServer {
 
     String body;
     try {
-      body = await utf8.decoder.bind(req).join();
+      // FORK CHANGE: upstream keeps a body of any size in memory. What comes after the limit
+      // is read and dropped, so that the client gets the answer.
+      final bytes = BytesBuilder(copy: false);
+      var size = 0;
+      await for (final chunk in req) {
+        size += chunk.length;
+        if (size <= maxBody) bytes.add(chunk);
+      }
+      if (size > maxBody) {
+        res.statusCode = HttpStatus.requestEntityTooLarge;
+        res.write(
+          jsonEncode(
+            jsonRpcError(
+              null,
+              JsonRpcCode.invalidRequest,
+              'Larger than ${maxBody >> 20} MB',
+            ),
+          ),
+        );
+        await res.close();
+        return;
+      }
+      body = utf8.decode(bytes.takeBytes());
     } catch (e) {
       res.statusCode = HttpStatus.badRequest;
       res.write(jsonEncode(jsonRpcError(null, JsonRpcCode.parseError, '$e')));
