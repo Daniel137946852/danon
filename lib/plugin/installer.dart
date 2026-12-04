@@ -20,6 +20,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
+import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
 import '../net/proxy.dart';
 import '../update/common.dart' show isLoopbackUrl;
@@ -690,7 +691,9 @@ Future<Uint8List> _get(HttpClient http, Uri url) async =>
 /// computer's own servers are fine (plugin development).
 void _checkSecure(Uri url) {
   if (url.isScheme('http') && !isLoopbackUrl(url)) {
-    throw InstallError('This link is not secure (${url.host}). Use one that starts with https://');
+    throw InstallError(
+      tr('This link is not secure ({0}). Use one that starts with https://', [url.host]),
+    );
   }
 }
 
