@@ -5,6 +5,10 @@
     "summary": "Your local files now keep their hearts and can go into playlists, one more kind of lossy source is detected, and Danon is lighter.",
     "changed": [
       {
+        "title": "Lighter while you do something else",
+        "text": "Minimised or closed to the tray, Danon gives most of its memory back to Windows after a few seconds. It frees graphics memory once the window is still, and the little moving bars only listen to the sound output while they are on screen."
+      },
+      {
         "title": "Much less memory while analyzing",
         "text": "Tracks are now measured while they are read, instead of being loaded whole. The results are the same."
       },
