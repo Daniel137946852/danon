@@ -12,6 +12,14 @@
           "title": "En français",
           "text": "Les pages, messages et notes de version ajoutés par Danon suivent maintenant la langue de l'application en français. Ils restent en anglais dans les autres langues."
         }
+      },
+      {
+        "title": "Missing files are shown",
+        "text": "A liked song, or one of a playlist, whose file is gone now stays in its place, greyed out, instead of vanishing from the list. Songs of an unplugged drive are marked, and they are ready again as soon as it is back.",
+        "fr": {
+          "title": "Les fichiers manquants se voient",
+          "text": "Un titre aimé, ou d'une playlist, dont le fichier a disparu reste maintenant à sa place, grisé, au lieu de disparaître de la liste. Les titres d'un disque débranché sont signalés, et reviennent tout seuls dès qu'il est rebranché."
+        }
       }
     ],
     "changed": [
