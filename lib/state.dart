@@ -5208,7 +5208,11 @@ class AppState extends ChangeNotifier {
   }
 
   // ───── MCP Server ─────
-  McpConfig mcpConfig = McpConfig.fromJson(_prefs()['mcp']);
+  // FORK CHANGE: as long as it was never set up, it asks for a token (upstream lets in any
+  // program of this computer, and any plugin with network access).
+  McpConfig mcpConfig = McpConfig.fromJson(
+    _prefs()['mcp'] ?? {'requireAuth': true, 'token': McpConfig.generateToken()},
+  );
   late final McpServer mcp = McpServer(this, onStatusChanged: notifyListeners);
 
   Future<void> startMcpIfEnabled() async {
