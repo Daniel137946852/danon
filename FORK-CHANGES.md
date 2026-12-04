@@ -307,6 +307,15 @@ choice comes back when the right is taken away. Test: `test/plugin/auto_update_t
 - Plain `http://` links and redirects are refused, except from this computer.
 - Tests in `test/plugin/installer_test.dart`.
 
+## Fixed: music stopping on a missing file
+
+- `lib/state.dart` (`_passOver`): a local file that is gone stopped the music. The nearest track that can be
+  played goes on instead, forwards or backwards. With none left, it stops and keeps its place, as before.
+- A damaged file left the player "playing" at 0:00 for ever: `_checkReadable` passes it over too.
+- A missing next track was looked for, and written to the log, at every position update.
+- `lib/music/local/local_source.dart`: looking for a file no longer freezes the window on a dead network drive.
+- Tests in `test/app/gapless_test.dart`. Tracks of plugins behave as before.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
