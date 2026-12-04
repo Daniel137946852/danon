@@ -22,6 +22,7 @@ import '../../quality/verdict.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../ui.dart';
+import '../../ui/settings_blocks.dart';
 import '../../version.dart';
 import '../common.dart';
 import '../create.dart';
@@ -554,6 +555,12 @@ class _BackupTabState extends State<BackupTab> {
     unawaited(_checkMissing());
   }
 
+  /// Which files are missing, and where they were.
+  static String _names(List<KnownFile> files) => [
+    for (final k in files.take(10)) '• ${p.basename(k.path)}  (${p.dirname(k.path)})',
+    if (files.length > 10) tr('• and {0} more', [files.length - 10]),
+  ].join('\n');
+
   // ───────── building ─────────
 
   @override
@@ -570,246 +577,237 @@ class _BackupTabState extends State<BackupTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _section(
+          SettingsBlock(
             tr('Back up your library'),
-            Column(
-              children: [
-                _settingRow(
-                  tr('Include my music files'),
-                  Toggle(value: _withMusic, onChanged: busy ? (_) {} : (v) => setState(() => _withMusic = v)),
-                  hint: entries.isEmpty
-                      ? tr('Copies your music folders into the backup, with lyrics and covers.')
-                      : trN(
-                          entries.length,
-                          'Copies your music folders into the backup, with lyrics and covers: '
-                          '{0} track, about {1}. '
-                          'Off, the backup is small: settings, analyses, likes and playlists.',
-                          'Copies your music folders into the backup, with lyrics and covers: '
-                          '{0} tracks, about {1}. '
-                          'Off, the backup is small: settings, analyses, likes and playlists.',
-                          [_size(libraryBytes)],
-                        ),
-                ),
-                Container(height: 1, color: P.line),
-                _settingRow(
-                  tr('Include plugins and their data'),
-                  Toggle(value: _withPlugins, onChanged: busy ? (_) {} : (v) => setState(() => _withPlugins = v)),
-                  hint: tr(
-                    'Plugins can store sign-in details. Keep the file private if you turn this on.',
-                  ),
-                ),
-                Container(height: 1, color: P.line),
-                SizedBox(
-                  height: 72,
-                  child: Row(
-                    children: [
-                      Btn(
-                        label: tr('Create backup…'),
-                        kind: BtnKind.primary,
-                        icon: 'download',
-                        enabled: !busy,
-                        onTap: _backup,
+            children: [
+              SettingsRow(
+                tr('Include my music files'),
+                Toggle(value: _withMusic, onChanged: busy ? (_) {} : (v) => setState(() => _withMusic = v)),
+                hint: entries.isEmpty
+                    ? tr('Copies your music folders into the backup, with lyrics and covers.')
+                    : trN(
+                        entries.length,
+                        'Copies your music folders into the backup, with lyrics and covers: '
+                        '{0} track, about {1}. '
+                        'Off, the backup is small: settings, analyses, likes and playlists.',
+                        'Copies your music folders into the backup, with lyrics and covers: '
+                        '{0} tracks, about {1}. '
+                        'Off, the backup is small: settings, analyses, likes and playlists.',
+                        [_size(libraryBytes)],
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: tx(
-                          tr(
-                            'Your settings are copied as they are, including an MCP token if you set one.',
-                          ),
-                          12,
-                          w: w500,
-                          c: P.faint,
-                          lines: null,
-                        ),
-                      ),
-                    ],
-                  ),
+              ),
+              SettingsRow(
+                tr('Include plugins and their data'),
+                Toggle(value: _withPlugins, onChanged: busy ? (_) {} : (v) => setState(() => _withPlugins = v)),
+                hint: tr(
+                  'Plugins can store sign-in details. Keep the file private if you turn this on.',
                 ),
-              ],
-            ),
+              ),
+              SizedBox(
+                height: 72,
+                child: Row(
+                  children: [
+                    Btn(
+                      label: tr('Create backup…'),
+                      kind: BtnKind.primary,
+                      icon: 'download',
+                      enabled: !busy,
+                      onTap: _backup,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: tx(
+                        tr(
+                          'Your settings are copied as they are, including an MCP token if you set one.',
+                        ),
+                        12,
+                        w: w500,
+                        c: P.faint,
+                        lines: null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           if (busy || _note != null) ...[
             const SizedBox(height: 16),
             _status(warn),
           ],
           const SizedBox(height: 28),
-          _section(
+          SettingsBlock(
             tr('Restore'),
-            Column(
-              children: [
-                if (_pending != null) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              tx(tr('A restore is waiting for Danon to restart'), 15, w: w700),
-                              const SizedBox(height: 4),
-                              tx(
-                                tr(
-                                  'From {0}, prepared {1}. '
-                                  'It is applied when Danon starts again: use Quit Danon here (closing the window can leave it running in the tray).',
-                                  [_pending!.source, _when(_pending!.createdAtMs)],
-                                ),
-                                12,
-                                w: w500,
-                                c: P.faint,
-                                lines: null,
-                                h: 1.4,
+            children: [
+              if (_pending != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            tx(tr('A restore is waiting for Danon to restart'), 15, w: w700),
+                            const SizedBox(height: 4),
+                            tx(
+                              tr(
+                                'From {0}, prepared {1}. '
+                                'It is applied when Danon starts again: use Quit Danon here (closing the window can leave it running in the tray).',
+                                [_pending!.source, _when(_pending!.createdAtMs)],
                               ),
-                            ],
-                          ),
+                              12,
+                              w: w500,
+                              c: P.faint,
+                              lines: null,
+                              h: 1.4,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 16),
-                        Btn(label: tr('Cancel it'), enabled: !busy, onTap: _cancelRestore),
-                        const SizedBox(width: 10),
-                        Btn(label: tr('Quit Danon'), kind: BtnKind.primary, onTap: _quit),
-                      ],
+                      ),
+                      const SizedBox(width: 16),
+                      Btn(label: tr('Cancel it'), enabled: !busy, onTap: _cancelRestore),
+                      const SizedBox(width: 10),
+                      Btn(label: tr('Quit Danon'), kind: BtnKind.primary, onTap: _quit),
+                    ],
+                  ),
+                ),
+              SizedBox(
+                height: 72,
+                child: Row(
+                  children: [
+                    Btn(
+                      label: tr('Restore from backup…'),
+                      icon: 'folder',
+                      enabled: !busy,
+                      onTap: _restore,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: tx(
+                        tr('The backup is read completely before anything is replaced.'),
+                        12,
+                        w: w500,
+                        c: P.faint,
+                        lines: null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_last != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: tx(
+                      _last!.ok
+                          ? [
+                              tr('Last restore: {0}, applied.', [_when(_last!.atMs)]),
+                              if (_last!.beforeDir != null)
+                                tr('Your previous data is in {0}.', [_last!.beforeDir]),
+                            ].join(' ')
+                          : tr('Last restore: {0}, not applied. {1}', [
+                              _when(_last!.atMs),
+                              trMessage(_last!.error ?? ''),
+                            ]),
+                      12,
+                      w: w500,
+                      c: _last!.ok ? P.muted : warn,
+                      lines: null,
+                      h: 1.4,
                     ),
                   ),
-                  Container(height: 1, color: P.line),
-                ],
+                ),
+              if (_previousCount > 0)
                 SizedBox(
                   height: 72,
                   child: Row(
                     children: [
-                      Btn(
-                        label: tr('Restore from backup…'),
-                        icon: 'folder',
-                        enabled: !busy,
-                        onTap: _restore,
-                      ),
-                      const SizedBox(width: 16),
                       Expanded(
                         child: tx(
-                          tr('The backup is read completely before anything is replaced.'),
-                          12,
-                          w: w500,
-                          c: P.faint,
+                          tr('Data replaced by earlier restores is kept: {0}.', [
+                            _size(_previousBytes),
+                          ]),
+                          13,
+                          w: w600,
+                          c: P.muted,
                           lines: null,
                         ),
                       ),
+                      Btn(label: tr('Delete it'), enabled: !busy, onTap: _deletePrevious),
                     ],
                   ),
                 ),
-                if (_last != null) ...[
-                  Container(height: 1, color: P.line),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: tx(
-                        _last!.ok
-                            ? [
-                                tr('Last restore: {0}, applied.', [_when(_last!.atMs)]),
-                                if (_last!.beforeDir != null)
-                                  tr('Your previous data is in {0}.', [_last!.beforeDir]),
-                              ].join(' ')
-                            : tr('Last restore: {0}, not applied. {1}', [
-                                _when(_last!.atMs),
-                                trMessage(_last!.error ?? ''),
-                              ]),
-                        12,
-                        w: w500,
-                        c: _last!.ok ? P.muted : warn,
-                        lines: null,
-                        h: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-                if (_previousCount > 0) ...[
-                  Container(height: 1, color: P.line),
-                  SizedBox(
-                    height: 72,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: tx(
-                            tr('Data replaced by earlier restores is kept: {0}.', [
-                              _size(_previousBytes),
-                            ]),
-                            13,
-                            w: w600,
-                            c: P.muted,
-                            lines: null,
-                          ),
-                        ),
-                        Btn(label: tr('Delete it'), enabled: !busy, onTap: _deletePrevious),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            ],
           ),
           const SizedBox(height: 28),
-          _section(
+          SettingsBlock(
             tr('Moved or missing files'),
-            Column(
-              children: [
-                _settingRow(
-                  missing == null
-                      ? (_checking ? tr('Checking…') : tr('Not checked yet'))
-                      : missing.isEmpty
-                      ? tr('Every file Danon remembers is where it was')
-                      : trN(
-                          missing.length,
-                          '{0} track can no longer be found',
-                          '{0} tracks can no longer be found',
-                        ),
-                  Btn(label: tr('Check again'), enabled: !busy && !_checking, onTap: _checkMissing),
-                  hint: tr(
-                    'After moving your music to another drive or computer, point Danon at its new place: '
-                    'files are recognised by name and size, and their analyses, likes and places in playlists follow them.',
-                  ),
-                ),
-                if (_missingFolders.isNotEmpty) ...[
-                  Container(height: 1, color: P.line),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: tx(
-                        tr(
-                          'Music folders not found: {0}. '
-                          'Remove them from your music folders (Settings → Plugins → Local music) once you have relinked.',
-                          [_missingFolders.join(', ')],
-                        ),
-                        12,
-                        w: w500,
-                        c: warn,
-                        lines: null,
-                        h: 1.4,
+            children: [
+              SettingsRow(
+                missing == null
+                    ? (_checking ? tr('Checking…') : tr('Not checked yet'))
+                    : missing.isEmpty
+                    ? tr('Every file Danon remembers is where it was')
+                    : trN(
+                        missing.length,
+                        '{0} track can no longer be found',
+                        '{0} tracks can no longer be found',
                       ),
+                Btn(label: tr('Check again'), enabled: !busy && !_checking, onTap: _checkMissing),
+                hint: tr(
+                  'After moving your music to another drive or computer, point Danon at its new place: '
+                  'files are recognised by name and size, and their analyses, likes and places in playlists follow them.',
+                ),
+              ),
+              if (_missingFolders.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: tx(
+                      tr(
+                        'Music folders not found: {0}. '
+                        'Remove them from your music folders (Settings → Plugins → Local music) once you have relinked.',
+                        [_missingFolders.join(', ')],
+                      ),
+                      12,
+                      w: w500,
+                      c: warn,
+                      lines: null,
+                      h: 1.4,
                     ),
                   ),
-                ],
-                Container(height: 1, color: P.line),
-                SizedBox(
-                  height: 72,
-                  child: Row(
-                    children: [
-                      Btn(
-                        label: tr('Find them in a folder…'),
-                        icon: 'folder',
-                        enabled: !busy && missing != null && missing.isNotEmpty,
-                        onTap: _relink,
-                      ),
-                      const SizedBox(width: 10),
-                      Btn(
-                        label: tr('Forget them'),
-                        enabled: !busy && missing != null && missing.isNotEmpty,
-                        onTap: _forget,
-                      ),
-                    ],
+                ),
+              if (missing != null && missing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: tx(_names(missing), 12, w: w500, c: P.muted, lines: null, h: 1.6),
                   ),
                 ),
-              ],
-            ),
+              SizedBox(
+                height: 72,
+                child: Row(
+                  children: [
+                    Btn(
+                      label: tr('Find them in a folder…'),
+                      icon: 'folder',
+                      enabled: !busy && missing != null && missing.isNotEmpty,
+                      onTap: _relink,
+                    ),
+                    const SizedBox(width: 10),
+                    Btn(
+                      label: tr('Forget them'),
+                      enabled: !busy && missing != null && missing.isNotEmpty,
+                      onTap: _forget,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -869,40 +867,4 @@ class _BackupTabState extends State<BackupTab> {
       ),
     );
   }
-
-  Widget _section(String title, Widget child) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      tx(title, 20, w: w700, f: F.semi),
-      const SizedBox(height: 10),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        decoration: squircle(24, color: P.surface),
-        child: child,
-      ),
-    ],
-  );
-
-  Widget _settingRow(String label, Widget right, {String hint = ''}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 18),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              tx(label, 15, w: w700),
-              if (hint.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                tx(hint, 12, w: w500, c: P.faint, lines: null, h: 1.4),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        right,
-      ],
-    ),
-  );
 }
