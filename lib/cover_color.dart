@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'cache/image_cache.dart';
-import 'windows_thumbnail.dart';
 
 /// A set of colors extracted from a cover.
 ///
@@ -478,16 +477,8 @@ class CoverColors extends ChangeNotifier {
 
   static Future<CoverPalette?> _extract(String coverId) async {
     try {
-      final encoded = await _bytes(coverId);
-      // FORK CHANGE: on Windows the small copy is made by Windows on the processor. The
-      // engine's way below reads each cover back from the graphics card, and the hundreds
-      // of covers of the first scan of a big library crashed the NVIDIA driver at start.
-      if (Platform.isWindows) {
-        final pixels = await windowsThumbnailInBackground(encoded, 48);
-        if (pixels != null) return CoverPalette.fromPixels(pixels);
-      }
       final codec = await ui.instantiateImageCodec(
-        encoded,
+        await _bytes(coverId),
         targetWidth: 48,
         targetHeight: 48,
       );
