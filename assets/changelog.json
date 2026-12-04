@@ -6,7 +6,7 @@
     "changed": [
       {
         "title": "Lighter volume",
-        "text": "Moving the volume only redraws its own button, instead of every page."
+        "text": "Moving the volume only updates its own button, instead of every page."
       }
     ],
     "fixed": [
