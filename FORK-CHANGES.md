@@ -265,6 +265,14 @@ renderer does not avoid it (1 crash in 120 starts).
 When 3.50.2 is out: set `FLUTTER_VERSION` in `.github/workflows/build-windows.yml`, build,
 repeat the starts; the processor-side cover colours could then give way to upstream's again.
 
+## Fixed: settings lost after a crash
+
+`lib/settings_file.dart` (new): `prefs.json` was emptied and written again in place, and an unreadable one
+was taken for an empty one, so a write cut short cost every setting at the next change. Files are now
+replaced in one move, the last good `prefs.json` is kept as `prefs.json.bak`, and a file that cannot be
+read is never written over. Also used for plugin settings (without a copy: they can be passwords), the
+search history and two small switches. Checks: `test/settings_file_checks.dart`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
