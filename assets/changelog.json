@@ -34,6 +34,10 @@
         "text": "Some WAV files showed unreadable titles (accents, Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, so do accented AIFF names, and a queue saved earlier is put right."
       },
       {
+        "title": "Big libraries at the first start",
+        "text": "With hundreds of albums, the very first scan could close the app or leave it stuck on some NVIDIA graphics cards. The cover colours are now worked out on the processor; a few new ones may differ very slightly."
+      },
+      {
         "title": "No more crash on quitting",
         "text": "\"Quit Danon\" and the restart of an update ended in a silent crash of the closing program. It now closes properly. (Updating from 3.2.0 still ends that way one last time; nothing is lost.)"
       },
