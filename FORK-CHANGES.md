@@ -323,6 +323,11 @@ dozens a second. It has its own notifier now, like the playback position, listen
 (`lib/shell.dart`) and, on Linux, by `lib/media_session.dart`. Measured on two pages, alternating both versions:
 about 1.3 ms of processor less per change, out of 4 to 7 ms. The rest is drawing the window. Test: `test/app/volume_test.dart`.
 
+## Changed: the build only uses known code
+
+`.github/workflows/build-windows.yml`: the actions are pinned to a commit instead of a tag that can be moved,
+and the build stops when a package does not match its fingerprint in `pubspec.lock`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
