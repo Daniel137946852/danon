@@ -596,7 +596,8 @@ class LocalSource extends Source {
   @override
   Future<AudioStream> stream(String id, {String quality = 'high'}) async {
     final e = _byPath[id];
-    if (e == null || !File(id).existsSync()) {
+    // FORK CHANGE: not existsSync, which freezes the window when a network drive is gone.
+    if (e == null || !await File(id).exists()) {
       throw SourceError(SourceErrorKind.unavailable, L.localFileMovedOrDeleted);
     }
     return AudioStream(
