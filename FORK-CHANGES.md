@@ -50,6 +50,22 @@ and loaded into the program for nothing.
   copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
 
+## Added: French for what Danon adds
+
+Upstream speaks 17 languages; what this fork adds was in English only. It now follows the
+language of the app in French, and stays in English in the others.
+
+- `lib/l10n/danon.dart`, `lib/l10n/danon_fr.dart` (new): the words, looked up when they are
+  shown. They are apart from upstream's `.arb` files, which change at every version, and in
+  pure Dart: the code that writes backups or installs updates is not touched and its log
+  stays in English. `lib/l10n/l10n.dart`: one line tells them the language.
+- `assets/changelog.json`: a `fr` object next to the English texts. The text of a GitHub
+  release has both languages and the update notice shows the right one.
+- `test/l10n/danon_l10n_checks.dart`, `tool/l10n_check.dart`: read the code and fail when a
+  text has no French, or French no text.
+
+To add a text: write it in English as `tr('...')`, then add its French to `danon_fr.dart`.
+
 ## Added: audio quality analysis
 
 Danon measures the real quality of local tracks (spectrum, lowpass cutoff, effective bit
