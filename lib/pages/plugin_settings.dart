@@ -18,6 +18,7 @@ import '../plugin/installer.dart' show exportsOf;
 import '../plugin/manifest.dart';
 import '../plugin/plugin_source.dart';
 import '../state.dart';
+import '../settings_file.dart';
 import '../system.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -131,9 +132,7 @@ class _PluginSettingsState extends State<_PluginSettings> {
       if (r != null) {
         await app.setPluginSettings(r, values);
       } else if (values.entries.any((e) => _saved[e.key] != e.value)) {
-        final f = File(_dataFile);
-        await f.parent.create(recursive: true);
-        await f.writeAsString(jsonEncode({..._saved, ...values}));
+        writeWhole(_dataFile, jsonEncode({..._saved, ...values}));
       }
       if (_programs != app.allowPrograms.contains(_mf.id)) {
         await app.setAllowPrograms(_mf.id, _programs);
