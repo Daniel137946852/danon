@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 
 import '../local_lists/store.dart';
 import '../quality/store.dart';
+import '../settings_file.dart';
 import 'common.dart';
 import 'manifest.dart';
 
@@ -507,12 +508,9 @@ List<String> _keepOwnSettings(String supportDir, String staged, List<String> ite
 
   final restored = items.contains('prefs.json') ? read(staged) : null;
   final broughtPlugins = items.any(_pluginItems.contains);
-  Map<String, Object?>? own;
-  try {
-    own = read(supportDir);
-  } on Object {
-    // The current settings are damaged: there is nothing to keep from them.
-  }
+  // What the app itself would read, also when the file is damaged: the last good copy.
+  final ownFile = p.join(supportDir, 'prefs.json');
+  final own = File(ownFile).existsSync() ? loadSettings(ownFile) : null;
   if (restored == null && (!broughtPlugins || own == null)) return items;
 
   final next = {...(restored ?? own!)};
@@ -757,6 +755,9 @@ RestoreOutcome? applyPendingRestore(
       source: source,
     );
   }
+  // The copy of the settings that were replaced: it would bring their rights back if the new
+  // ones were ever damaged.
+  if (swaps.contains('prefs.json')) _deleteQuietly(p.join(supportDir, 'prefs.json.bak'));
   var kept = true;
   try {
     kept = Directory(before).listSync().isNotEmpty;
