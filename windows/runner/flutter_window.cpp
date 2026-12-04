@@ -33,6 +33,10 @@ constexpr UINT kSaveFrameDelayMs = 500;
 constexpr UINT_PTR kGiveMemoryBackTimer = 2;
 constexpr UINT kGiveMemoryBackDelayMs = 5000;
 constexpr UINT kGiveMemoryBackAgainMs = 3 * 60 * 1000;
+// Also once after a minute behind other windows: paused there, next to nothing
+// is needed again until the window is used.
+constexpr UINT_PTR kBackgroundTimer = 3;
+constexpr UINT kBackgroundDelayMs = 60 * 1000;
 
 void GiveMemoryBackSoon(HWND hwnd, bool out_of_sight) {
   if (out_of_sight) {
@@ -40,6 +44,11 @@ void GiveMemoryBackSoon(HWND hwnd, bool out_of_sight) {
   } else {
     KillTimer(hwnd, kGiveMemoryBackTimer);
   }
+}
+
+void GiveMemoryBack() {
+  SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1),
+                           static_cast<SIZE_T>(-1));
 }
 
 // Sent to top-level windows when Explorer restarts; tray icons must be re-added.
@@ -660,11 +669,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (wparam == kGiveMemoryBackTimer) {
         KillTimer(hwnd, kGiveMemoryBackTimer);
         if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
-          SetProcessWorkingSetSize(GetCurrentProcess(),
-                                   static_cast<SIZE_T>(-1),
-                                   static_cast<SIZE_T>(-1));
+          GiveMemoryBack();
           SetTimer(hwnd, kGiveMemoryBackTimer, kGiveMemoryBackAgainMs, nullptr);
         }
+        return 0;
+      }
+      if (wparam == kBackgroundTimer) {
+        KillTimer(hwnd, kBackgroundTimer);
+        if (GetForegroundWindow() != hwnd) GiveMemoryBack();
         return 0;
       }
       break;
@@ -703,6 +715,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
     case WM_ACTIVATE:
       SendWindowState(LOWORD(wparam) != WA_INACTIVE);
+      if (LOWORD(wparam) == WA_INACTIVE) {
+        SetTimer(hwnd, kBackgroundTimer, kBackgroundDelayMs, nullptr);
+      } else {
+        KillTimer(hwnd, kBackgroundTimer);
+      }
       break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
