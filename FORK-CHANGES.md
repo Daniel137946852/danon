@@ -125,6 +125,15 @@ replaced, and a way to find music again after it was moved. Nothing leaves the c
   4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
   `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
 
+Restoring gives no rights (since 3.2.2, `lib/backup/restore.dart`). A backup file could carry a
+plugin together with settings that allowed it to start programs, or point an installed plugin's
+updates somewhere else. Now:
+
+- plugins and their data are only restored after a question that names them and what they ask for;
+- restored plugins never come with the right to start programs or to update by themselves;
+- a backup without plugins leaves every plugin setting of this computer alone;
+- the MCP server's settings and the cache folder (whose contents "Clear cache" deletes) are always
+  this computer's own. `checkRestoredRights` in `test/backup/backup_checks.dart` covers all of it.
 ## Added: What's New and the update notice
 
 The release notes of each version are shipped inside the program, and a notice appears when
