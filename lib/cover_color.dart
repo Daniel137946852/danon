@@ -175,7 +175,10 @@ class CoverColors extends ChangeNotifier {
   static final instance = CoverColors._();
 
   static const _schemaVersion = 1;
-  static const _maxConcurrentExtractions = 6;
+  // FORK CHANGE: on Windows one cover at a time. Each extraction decodes the picture and
+  // reads it back from the graphics card; six at once, for the hundreds of covers of a
+  // first scan of a big library, crashed the NVIDIA driver (nvwgf2umx.dll) at start.
+  static final _maxConcurrentExtractions = Platform.isWindows ? 1 : 6;
   static const _notifyBatchWindow = Duration(milliseconds: 100);
   static const defaultMaxEntries = 2000;
   static const defaultSaveDebounce = Duration(milliseconds: 500);
