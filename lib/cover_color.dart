@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'cache/image_cache.dart';
+import 'windows_thumbnail.dart';
 
 /// A set of colors extracted from a cover.
 ///
@@ -175,10 +176,7 @@ class CoverColors extends ChangeNotifier {
   static final instance = CoverColors._();
 
   static const _schemaVersion = 1;
-  // FORK CHANGE: on Windows one cover at a time. Each extraction decodes the picture and
-  // reads it back from the graphics card; six at once, for the hundreds of covers of a
-  // first scan of a big library, crashed the NVIDIA driver (nvwgf2umx.dll) at start.
-  static final _maxConcurrentExtractions = Platform.isWindows ? 1 : 6;
+  static const _maxConcurrentExtractions = 6;
   static const _notifyBatchWindow = Duration(milliseconds: 100);
   static const defaultMaxEntries = 2000;
   static const defaultSaveDebounce = Duration(milliseconds: 500);
@@ -480,8 +478,16 @@ class CoverColors extends ChangeNotifier {
 
   static Future<CoverPalette?> _extract(String coverId) async {
     try {
+      final encoded = await _bytes(coverId);
+      // FORK CHANGE: on Windows the small copy is made by Windows on the processor. The
+      // engine's way below reads each cover back from the graphics card, and the hundreds
+      // of covers of the first scan of a big library crashed the NVIDIA driver at start.
+      if (Platform.isWindows) {
+        final pixels = await windowsThumbnailInBackground(encoded, 48);
+        if (pixels != null) return CoverPalette.fromPixels(pixels);
+      }
       final codec = await ui.instantiateImageCodec(
-        await _bytes(coverId),
+        encoded,
         targetWidth: 48,
         targetHeight: 48,
       );
