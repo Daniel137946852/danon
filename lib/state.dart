@@ -1112,6 +1112,7 @@ class AppState extends ChangeNotifier {
 
   /// Installs available updates for plugins with auto update on. Left for the user to update by hand:
   /// versions asking for new permissions, ones needing a newer app, and the plugin of the song playing right now.
+  /// FORK CHANGE: also plugins allowed to run local programs, whose new version would run them without being seen.
   Future<void> _autoUpdatePlugins() async {
     if (_autoUpdating) return;
     _autoUpdating = true;
@@ -1120,6 +1121,7 @@ class AppState extends ChangeNotifier {
         final origin = pluginUpdateOrigin(id);
         final current = _manifestOf(id);
         if (!pluginUpdates.containsKey(id) || origin == null) continue;
+        if (allowPrograms.contains(id)) continue;
         if (current == null || (playing && track.ref?.source == id)) continue;
         PluginPackage? pkg;
         try {
