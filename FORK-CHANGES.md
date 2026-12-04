@@ -270,6 +270,10 @@ Nothing visible changes. Measured on a laptop with an RTX 4070 driving the scree
   used; the memory the process has committed does not change. The same happens once after a
   minute behind other windows: paused there, about 5 MB stay resident; playing, it climbs back
   to about 100 MB within minutes.
+- `windows/runner/flutter_window.cpp` (`FitView`): closing to the tray hid the window without
+  telling Flutter (upstream too): the view stayed "visible", so frames were still drawn and,
+  on a page with the playing bars, they went on animating (2.5 % of a core against 0.45 %
+  minimised). The view is now shrunk to nothing while hidden, as Windows does on minimise.
 - `lib/ui/graphics_tidy.dart` (new), `lib/main.dart`: what past animations needed stays in
   graphics memory until more frames are drawn, so a still window kept it. Three seconds after
   the last frame the same picture is drawn again, 60 times over three seconds, and not again
