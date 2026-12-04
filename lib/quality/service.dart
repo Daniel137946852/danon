@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import '../backup/relink.dart';
 import '../log.dart';
 import '../music/local/local_source.dart';
+import '../settings_file.dart';
 import '../state.dart';
 import 'analysis.dart';
 import 'store.dart';
@@ -358,8 +359,7 @@ class QualityService extends ChangeNotifier {
   Future<void> setEnabled(bool on) async {
     enabled = on;
     try {
-      await Directory(_dir).create(recursive: true);
-      await _settingsFile.writeAsString(jsonEncode({'enabled': on}), flush: true);
+      writeWhole(_settingsFile.path, jsonEncode({'enabled': on}));
     } on Object catch (e) {
       AppLog.write('W', 'quality: could not save the setting: $e');
     }
