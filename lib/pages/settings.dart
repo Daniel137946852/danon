@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../analytics.dart';
 import '../backup/ui/backup_tab.dart';
+import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
 import '../log.dart';
 import '../mcp/config.dart';
@@ -131,12 +132,12 @@ class _SettingsPageState extends State<SettingsPage> {
     final l = context.l10n;
     final nav = [
       (SettingsTab.general, 'gear', l.settingsGeneral),
-      (SettingsTab.quality, 'headphones', 'Audio quality'),
-      (SettingsTab.backup, 'database', 'Backup'),
+      (SettingsTab.quality, 'headphones', tr('Audio quality')),
+      (SettingsTab.backup, 'database', tr('Backup')),
       (SettingsTab.shortcuts, 'keyboard', l.settingsShortcuts),
       (SettingsTab.plugins, 'plugin', l.settingsPlugins),
       (SettingsTab.mcp, 'mcp', 'MCP'),
-      (SettingsTab.whatsNew, 'clock', "What's New"),
+      (SettingsTab.whatsNew, 'clock', tr("What's New")),
       (SettingsTab.about, 'info', l.settingsAbout),
     ];
     final currentNav = _nav.value;
@@ -616,16 +617,18 @@ class _LyricsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     tx(
-                      'Search online for missing lyrics',
+                      tr('Search online for missing lyrics'),
                       13,
                       w: w600,
                       c: P.muted,
                     ),
                     const SizedBox(height: 4),
                     tx(
-                      'Asks lrclib.net for synced lyrics of local tracks that have none. '
-                      'It sends the artist, title, album and length of the track, nothing else. '
-                      'What is found stays on this computer.',
+                      tr(
+                        'Asks lrclib.net for synced lyrics of local tracks that have none. '
+                        'It sends the artist, title, album and length of the track, nothing else. '
+                        'What is found stays on this computer.',
+                      ),
                       12,
                       w: w500,
                       c: P.faint,
@@ -1207,7 +1210,7 @@ class _About extends StatelessWidget {
                 kind: BtnKind.secondary,
                 onTap: () => openExternal(_upstreamPage),
               ),
-              hint: 'Original project (GPL-3.0)',
+              hint: tr('Original project (GPL-3.0)'),
             ),
             _gap,
             _rule(),

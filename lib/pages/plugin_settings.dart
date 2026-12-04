@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
@@ -369,7 +370,9 @@ class _PluginSettingsState extends State<_PluginSettings> {
                     detail: !_updatable
                         ? l.pluginAutoUpdateUnsupported
                         : _programs
-                        ? 'Not while this plugin may run local programs: its new versions wait for your confirmation.'
+                        ? tr(
+                            'Not while this plugin may run local programs: its new versions wait for your confirmation.',
+                          )
                         : l.pluginAutoUpdateDetail,
                     trailing: Toggle(
                       value: _updatable && !_programs && _autoUpdate,
