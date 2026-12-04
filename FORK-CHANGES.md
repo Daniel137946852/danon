@@ -258,6 +258,29 @@ larger than the file, as in WAVs written to a pipe (length 0:00).
 - `lib/state.dart`: songs of a saved queue that carry those wrong values take the library's.
 - `test/local_wav/`, `tool/wav_tags_check.dart`.
 
+## Lighter (Windows)
+
+Nothing visible changes. Measured on a laptop with an RTX 4070 driving the screen:
+
+- `windows/runner/flutter_window.cpp`: five seconds after the window is minimised or closed
+  to the tray, and every three minutes while it stays so, the process gives its working set
+  back (`SetProcessWorkingSetSize(-1, -1)`). While playing, the private working set went from
+  about 140 MB to 17 MB minimised and 40 MB in the tray; the window answered 14 ms after
+  being restored. The pages come back from Windows' standby and compressed memory as they are
+  used; the memory the process has committed does not change.
+- `lib/ui/graphics_tidy.dart` (new), `lib/main.dart`: what past animations needed stays in
+  graphics memory until more frames are drawn, so a still window kept it (about half of
+  120 to 180 MB after the start). Three seconds after the last frame the same picture is drawn
+  again, 60 times over three seconds, at most once a minute.
+- `lib/music/live_spectrum.dart`: the WASAPI loopback capture for the playing bars ran all the
+  time something played (a thread waking 100 times a second). It now runs only while the bars
+  ask for levels.
+
+Tried and rejected: drawing on the integrated GPU (`GpuPreference::LowPowerPreference`). With
+the screen wired to the discrete GPU it cost 110 to 140 MB more memory and more processor
+time, for 60 to 130 MB less dedicated memory. Rendering without the GPU is not possible with
+this engine (Impeller has no software back end).
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
