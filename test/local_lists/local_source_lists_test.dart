@@ -75,16 +75,31 @@ void main() {
     await expectLater(src.renamePlaylist(made.id, 'x'), throwsA(isA<SourceError>()));
   });
 
-  test('a file that is away keeps its place and is not shown', () async {
+  test('a file that is away keeps its place and cannot be played', () async {
     final made = await src.createPlaylist('P');
     await src.addToPlaylist(made.id, [songs[0].id]);
-    lists.add(made.id, const [ListedTrack('gone.wav', size: 1)]);
-    await src.addToPlaylist(made.id, [songs[1].id, songs[2].id]);
-    expect((await src.playlist(made.id)).trackCount, 3);
-    // positions are those of the songs shown
-    await src.movePlaylistTrack(made.id, 0, 2);
-    expect(names((await src.playlist(made.id)).tracks), ['B', 'C', 'A']);
-    expect(lists.playlist(made.id)!.tracks, hasLength(4));
+    lists.add(made.id, const [ListedTrack('x/Some One - Gone.wav', size: 1)]);
+    await src.addToPlaylist(made.id, [songs[1].id]);
+    final page = await src.playlist(made.id);
+    expect((page.trackCount, names(page.tracks)), (3, ['A', 'Gone', 'B']));
+    expect([for (final t in page.tracks) t.unavailable], [false, true, false]);
+    expect(page.tracks[1].artistNames, 'Some One');
+    await src.movePlaylistTrack(made.id, 1, 0);
+    expect(names((await src.playlist(made.id)).tracks), ['Gone', 'A', 'B']);
+    await src.removeFromPlaylist(made.id, [page.tracks[1].id]);
+    expect(names((await src.playlist(made.id)).tracks), ['A', 'B']);
+  });
+
+  test('a file deleted while the app runs is known to be missing once it was needed', () async {
+    final app = AppState()..local = src;
+    expect(app.isMissing(songs[0]), isFalse);
+    File(songs[0].id).deleteSync();
+    await expectLater(src.stream(songs[0].id), throwsA(isA<SourceError>()));
+    expect((app.isMissing(songs[0]), app.isMissing(songs[1])), (true, false));
+    // a whole drive: known from the scan
+    app.unreadableFolders = [p.dirname(songs[1].id)];
+    expect(app.isMissing(songs[1]), isTrue);
+    app.dispose();
   });
 
   test('a saved local album is still saved in the next app', () async {
