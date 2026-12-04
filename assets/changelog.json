@@ -34,6 +34,10 @@
     ],
     "fixed": [
       {
+        "title": "Resting in the tray",
+        "text": "Closed to the tray, the hidden window was still being animated, which cost more processor time than showing it. It now rests as when minimised."
+      },
+      {
         "title": "WAV titles and lengths",
         "text": "Some WAV files showed unreadable titles (accents, Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, so do accented AIFF names, and a queue saved earlier is put right."
       },
