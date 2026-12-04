@@ -408,6 +408,17 @@ void FlutterWindow::RestoreWindow() {
   SetForegroundWindow(hwnd);
 }
 
+// FORK CHANGE: closed to the tray, the window was hidden but Flutter was never
+// told, and went on animating a window nobody could see (more processor time
+// than when shown, with the sound output captured for the playing bars). Its view
+// is shrunk to nothing meanwhile, which is how a minimised window already says it.
+void FlutterWindow::FitView(bool in_sight) {
+  if (!flutter_controller_ || !flutter_controller_->view()) return;
+  const RECT area = in_sight ? GetClientArea() : RECT{};
+  MoveWindow(flutter_controller_->view()->GetNativeWindow(), area.left, area.top,
+             area.right - area.left, area.bottom - area.top, TRUE);
+}
+
 void FlutterWindow::ShowTrayMenu(POINT at) {
   HWND hwnd = GetHandle();
   HMENU menu = CreatePopupMenu();
@@ -682,6 +693,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
     case WM_SHOWWINDOW:
       GiveMemoryBackSoon(hwnd, wparam == FALSE);
+      FitView(wparam != FALSE);
       break;
     case WM_NCCALCSIZE: {
       // Drop the title bar but keep the frame on the other three sides, so the

@@ -85,6 +85,8 @@ class FlutterWindow : public Win32Window {
   void UpdateTrayTooltip();
   void ShowTrayMenu(POINT at);
   void RestoreWindow();
+  // FORK CHANGE: shrinks the Flutter view while the window is hidden.
+  void FitView(bool in_sight);
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
