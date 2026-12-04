@@ -13,8 +13,8 @@ void check(String what, bool ok) {
   if (!ok) _failures++;
 }
 
-/// A PNG with 8-bit RGBA pixels given by [colour].
-Uint8List png(int width, int height, List<int> Function(int x, int y) colour) {
+/// A PNG with 8-bit pixels given by [colour]: RGBA, or RGB when [alpha] is false.
+Uint8List png(int width, int height, List<int> Function(int x, int y) colour, {bool alpha = true}) {
   int crc(List<int> bytes) {
     var c = 0xffffffff;
     for (final b in bytes) {
@@ -41,7 +41,7 @@ Uint8List png(int width, int height, List<int> Function(int x, int y) colour) {
   }
   return Uint8List.fromList([
     137, 80, 78, 71, 13, 10, 26, 10, //
-    ...chunk('IHDR', [...number(width), ...number(height), 8, 6, 0, 0, 0]),
+    ...chunk('IHDR', [...number(width), ...number(height), 8, alpha ? 6 : 2, 0, 0, 0]),
     ...chunk('IDAT', zlib.encode(rows.takeBytes())),
     ...chunk('IEND', const []),
   ]);
@@ -65,6 +65,10 @@ Future<void> main() async {
   final red = png(300, 200, (x, y) => [250, 10, 20, 255]);
   check('opaque colour, red first (the order of the engine)',
       every(windowsThumbnail(red, 48), 48, (x, c) => near(c, [250, 10, 20, 255])));
+
+  final plain = png(600, 600, (x, y) => [250, 10, 20], alpha: false);
+  check('a picture without transparency, red first too',
+      every(windowsThumbnail(plain, 48), 48, (x, c) => near(c, [250, 10, 20, 255])));
 
   final glass = png(96, 96, (x, y) => [200, 100, 50, 128]);
   check('half transparent colour is premultiplied',
