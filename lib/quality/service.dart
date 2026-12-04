@@ -135,22 +135,23 @@ class QualityService extends ChangeNotifier {
     } on Object catch (e) {
       AppLog.write('W', 'quality: could not load the index: $e');
     }
-    _cleanTempFiles();
+    unawaited(_cleanTempFiles());
     app.addListener(_onApp);
     _onApp();
     notifyListeners();
   }
 
-  /// Temp folders (with a decoded WAV) left by an interrupted analysis.
-  void _cleanTempFiles() {
+  /// Temp folders (with a decoded WAV) left by an interrupted analysis. A temp folder can
+  /// hold thousands of entries: read without holding up the start.
+  Future<void> _cleanTempFiles() async {
     try {
       final cutoff = DateTime.now().subtract(const Duration(minutes: 2));
-      for (final f in Directory.systemTemp.listSync()) {
+      await for (final f in Directory.systemTemp.list(followLinks: false)) {
         final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
         if (f is Directory &&
             name.startsWith('danon_q_') &&
-            f.statSync().modified.isBefore(cutoff)) {
-          f.deleteSync(recursive: true);
+            (await f.stat()).modified.isBefore(cutoff)) {
+          await f.delete(recursive: true);
         }
       }
     } on Object {
@@ -218,6 +219,8 @@ class QualityService extends ChangeNotifier {
     } finally {
       _workers--;
       if (_queue.isEmpty && _running.isEmpty) {
+        // The last results of a run are written at once.
+        if (_doneRun > 0) unawaited(flush());
         _doneRun = 0;
         _totalRun = 0;
         _scheduleNotify();
@@ -283,7 +286,7 @@ class QualityService extends ChangeNotifier {
   // ───────── saving and notifying ─────────
 
   void _scheduleSave() {
-    _saveTimer ??= Timer(const Duration(seconds: 4), () {
+    _saveTimer ??= Timer(QualityStore.saveDelay(_records.length), () {
       _saveTimer = null;
       unawaited(flush());
     });

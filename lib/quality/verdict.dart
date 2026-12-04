@@ -281,8 +281,10 @@ Verdict judgeTrack(TrackInfo info, QualityAnalysis a) {
     final depthFake = a.bits.checked && decl >= 24 && eff != null && eff <= 16;
     final lossyOrigin = cut != null && cut < 20500;
     final srcBr = cut != null ? bitrateFromCutoff(cut) : null;
+    // FORK CHANGE: a wall that only shows between short bursts (see analysis.dart)
+    final hidden = cut == null ? a.hiddenCutoffHz : null;
     flags = {
-      'lossyOrigin': lossyOrigin,
+      'lossyOrigin': lossyOrigin || hidden != null,
       'upsampled': upsampled,
       'depthFake': depthFake,
     };
@@ -322,6 +324,28 @@ Verdict judgeTrack(TrackInfo info, QualityAnalysis a) {
       origin = 'MP3/AAC ≈ $srcBr kb/s';
       srcKbps = srcBr;
       final s = lossyScore(srcBr!, 'MP3') - 5;
+      score = s > 15 ? s : 15;
+    } else if (hidden != null) {
+      // Less certain than a wall in the average spectrum, so never more than "suspect".
+      final kbps = bitrateFromCutoff(hidden);
+      key = 'suspect-lossless';
+      label = 'Suspect lossless';
+      shortLabel = label;
+      level = VerdictLevel.warn;
+      cat = VerdictCategory.fake;
+      confidence = 0.6;
+      summary =
+          'Most of the time the spectrum stops at ${formatKhz(hidden)}; only short bursts go higher. Probably a lossy source hidden by those bursts.';
+      reasons.add(
+        'Between the bursts, the spectrum drops ${jsRound(a.hiddenDropDb ?? 0).toInt()} dB at ${formatKhz(hidden)} and stays there.',
+      );
+      reasons.add(
+        'What reaches higher comes in brief bursts, such as the harmonics of clipping (a very loud master) or added effects.',
+      );
+      reasons.add('Likely source: an MP3 or AAC of about $kbps kb/s.');
+      origin = 'MP3/AAC ≈ $kbps kb/s';
+      srcKbps = kbps;
+      final s = lossyScore(kbps, 'MP3') - 5;
       score = s > 15 ? s : 15;
     } else if (upsampled) {
       key = 'fake-hires';

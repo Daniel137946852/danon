@@ -2,9 +2,10 @@
 >
 > **Danon** is a modified version of [YesPlayMusic](https://github.com/qier222/YesPlayMusic) 3.1.1
 > (GPL-3.0). It keeps YesPlayMusic as it is and adds: a real **audio quality analysis** of your local
-> music (spectrum, fake lossless and re-encoded files, with badges and a Lab page), **backup, restore
-> and relinking** of your library, **What's New** with **one-click updates**, and optional **online lyrics**
-> (off by default). No usage statistics are ever sent. What is different is listed in
+> music (spectrum, fake lossless and re-encoded files, with badges and a Lab page), **likes and
+> playlists** for local files, **backup, restore and relinking** of your library, **What's New** with
+> **one-click updates**, and optional **online lyrics** (off by default). No usage statistics are ever
+> sent. What is different is listed in
 > [`FORK-CHANGES.md`](FORK-CHANGES.md).
 >
 > - **Download:** the Windows x64 portable zip in [Releases](../../releases/latest) (unzip, run `Danon.exe`;

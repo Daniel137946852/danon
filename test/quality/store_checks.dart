@@ -127,6 +127,31 @@ Future<List<String>> checkStore() async {
     expect(await store.loadSpectro(good.path) == null, 'damaged spectrogram is null');
     await store.clearSpectrograms();
     expect(await store.loadSpectro(good.path) == null, 'spectrograms can be cleared');
+
+    // 8. saves started on top of each other follow one another, and the last one wins
+    await Future.wait([
+      for (var i = 0; i < 12; i++) store.save(i.isEven ? [good] : [good, bad]),
+    ]);
+    loaded = await store.load();
+    expect(loaded.records.length == 2 && !loaded.fromBackup, 'the last of many saves is the one kept (${loaded.records.length})');
+
+    // 9. a save that fails says so and does not stop the next one
+    final blocked = File('${tmp.path}${Platform.pathSeparator}blocked')..writeAsStringSync('a file');
+    final other = QualityStore(blocked.path);
+    var refused = false;
+    final first = other.save([good]).catchError((Object _) {
+      refused = true;
+    });
+    await first;
+    blocked.deleteSync();
+    await other.save([good]);
+    expect(refused && (await other.load()).records.length == 1, 'saving works again after a failure');
+
+    // 10. a big library is written less often, a small one soon
+    expect(
+      QualityStore.saveDelay(39).inSeconds == 4 && QualityStore.saveDelay(10000).inSeconds == 44,
+      'delay before saving',
+    );
   } finally {
     try {
       tmp.deleteSync(recursive: true);

@@ -1,5 +1,66 @@
 [
   {
+    "version": "3.2.1",
+    "date": "2026-12-04",
+    "summary": "Your local files now keep their hearts and can go into playlists, one more kind of lossy source is detected, and Danon is lighter.",
+    "changed": [
+      {
+        "title": "Lighter while you do something else",
+        "text": "Minimised, closed to the tray or left behind other windows, Danon gives most of its memory back to Windows. It frees graphics memory once the window is still, and the little moving bars only listen to the sound output while they are on screen."
+      },
+      {
+        "title": "Much less memory while analyzing",
+        "text": "Tracks are now measured while they are read, instead of being loaded whole. The results are the same."
+      },
+      {
+        "title": "Smaller download and program",
+        "text": "An updater that was shipped but never used (WinSparkle) is gone, the icon takes less room (same picture) and the package is compressed harder."
+      },
+      {
+        "title": "Big libraries",
+        "text": "During a long first analysis the results are written less often, the Audio quality page sorts faster, and backups and restores of thousands of analyses are several times quicker."
+      }
+    ],
+    "new": [
+      {
+        "title": "Likes and playlists for local files",
+        "text": "Hearts on songs and albums are saved, liked songs appear as a \"Liked Songs\" playlist, and \"Add to playlist\" in a track's menu creates and fills your own playlists."
+      },
+      {
+        "title": "Backed up with the rest",
+        "text": "Backups carry your likes and playlists, and both follow your music when you find moved files again.",
+        "jump": { "label": "Backup", "path": "/settings/backup" }
+      }
+    ],
+    "fixed": [
+      {
+        "title": "Resting in the tray",
+        "text": "Closed to the tray, the hidden window was still being animated, which cost more processor time than showing it. It now rests as when minimised."
+      },
+      {
+        "title": "WAV titles and lengths",
+        "text": "Some WAV files showed unreadable titles (accents, Arabic, styled letters, emoji) or a length of 0:00. Both read correctly now, so do accented AIFF names, and a queue saved earlier is put right."
+      },
+      {
+        "title": "Big libraries at the first start",
+        "text": "With hundreds of albums, the very first scan could close the app or leave it stuck on some NVIDIA graphics cards. The cover colours are now worked out on the processor; a few new ones may differ very slightly."
+      },
+      {
+        "title": "No more crash on quitting",
+        "text": "\"Quit Danon\" and the restart of an update ended in a silent crash of the closing program. It now closes properly. (Updating from 3.2.0 still ends that way one last time; nothing is lost.)"
+      },
+      {
+        "title": "A lossy source hidden by loud bursts",
+        "text": "Some very loud tracks were called Hi-Res although they stop sharply almost all the time. They are now marked \"Suspect lossless\". Your tracks are analysed once more after this update.",
+        "jump": { "label": "Audio quality", "path": "/settings/quality" }
+      },
+      {
+        "title": "Release notes read as text",
+        "text": "The notes of a newer version no longer show formatting symbols in the update card."
+      }
+    ]
+  },
+  {
     "version": "3.2.0",
     "date": "2026-12-03",
     "summary": "The first Danon release, built on YesPlayMusic 3.1.1: it tells you what your music files really contain, it can back up and restore your library, and it updates itself in one click.",

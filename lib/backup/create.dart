@@ -4,6 +4,7 @@
 //   manifest.json            what is inside, and where the music came from
 //   data/prefs.json          settings (music folders, shortcuts, equalizer...)
 //   data/search_history.json
+//   data/local-library.json  liked songs and playlists of local files
 //   data/quality/...         audio quality analyses and their spectrograms
 //   data/plugins/...         installed plugins                      (optional)
 //   data/plugin-data/...     what plugins store (may hold sign-ins) (optional)
@@ -18,6 +19,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import '../local_lists/store.dart';
 import 'common.dart';
 import 'manifest.dart';
 
@@ -152,6 +154,18 @@ class _Music {
   final int mtimeMs;
 }
 
+/// Data files up to this size are read whole; bigger ones are streamed into the archive.
+const _inOneGo = 4 * 1024 * 1024;
+
+ArchiveFile _readEntry(_Item it) {
+  final bytes = it.file.readAsBytesSync();
+  final entry = it.store
+      ? ArchiveFile.noCompress(it.name, bytes.length, bytes)
+      : ArchiveFile(it.name, bytes.length, bytes);
+  entry.lastModTime = it.file.lastModifiedSync().millisecondsSinceEpoch ~/ 1000;
+  return entry;
+}
+
 /// Music, lyrics and folder covers of [folders], with their names in the archive.
 Future<({List<_Music> files, List<ManifestFolder> folders, List<String> missing})>
 _collectMusic(BackupOptions o, CancelCheck? cancelled) async {
@@ -244,6 +258,10 @@ Future<BackupResult> createBackup(
   if (history.existsSync()) {
     items.add(_Item('data/search_history.json', history, history.lengthSync()));
   }
+  final lists = File(p.join(support, localListsFileName));
+  if (lists.existsSync()) {
+    items.add(_Item('data/$localListsFileName', lists, lists.lengthSync()));
+  }
   final qualityDir = Directory(p.join(support, 'quality'));
   final index = File(p.join(qualityDir.path, 'index.json'));
   var analyses = 0;
@@ -310,17 +328,25 @@ Future<BackupResult> createBackup(
     encoder.addArchiveFile(ArchiveFile.string('manifest.json', manifest.encode()));
     encoder.addArchiveFile(ArchiveFile.string('data/prefs.json', jsonEncode(prefs)));
 
-    for (final it in items) {
+    for (final (i, it) in items.indexed) {
       check();
       report(BackupStep('Saving your data', done, total, p.basename(it.file.path)));
       try {
-        await encoder.addFile(it.file, it.name, it.store ? ZipFileEncoder.store : null);
+        if (it.size <= _inOneGo) {
+          // A big library has thousands of small analysis files: read in one call each,
+          // they are saved many times faster than through the asynchronous file calls.
+          encoder.addArchiveFile(_readEntry(it));
+        } else {
+          await encoder.addFile(it.file, it.name, it.store ? ZipFileEncoder.store : null);
+        }
       } on FileSystemException catch (e) {
         throw BackupException('Could not read ${it.file.path}: ${e.osError?.message ?? e.message}');
       }
       done += it.size;
-      await Future<void>.delayed(Duration.zero);
+      // Lets a "cancel" come in.
+      if (i % 20 == 19) await Future<void>.delayed(Duration.zero);
     }
+    await Future<void>.delayed(Duration.zero);
     for (final f in music.files) {
       check();
       report(BackupStep('Copying music', done, total, p.basename(f.path)));

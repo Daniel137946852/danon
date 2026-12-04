@@ -209,9 +209,10 @@ class _QualityDetailState extends State<QualityDetail> {
     final a = rec.analysis!;
     final info = rec.info!;
     final color = qualityColor(v.level);
+    // A wall hidden behind bursts is only drawn when the verdict rests on it.
     final cutoff = a.cutoffOk && a.cutoffHz != null && a.cutoffHz! < 0.92 * a.nyquist
         ? a.cutoffHz
-        : null;
+        : (v.flags['lossyOrigin'] == true ? a.hiddenCutoffHz : null);
     // Only the file name, not its folders: a folder called "slowed" says nothing.
     final fileName = widget.path.split(RegExp(r'[\\/]')).last;
     final editNote = speedEditNote(v, '${widget.title} $fileName');

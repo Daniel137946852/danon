@@ -8,6 +8,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:yesplaymusic/quality/analysis.dart';
@@ -155,6 +156,83 @@ List<String> checkDanonWording() {
   _equal(errors, 'no note on an ordinary title', speedEditNote(empty, 'Slow Dancing in the Dark.flac'), null);
   final clean = judge(cut: 21500, bw: 22050, cliff: 15);
   _equal(errors, 'no note without a cut', speedEditNote(clean, 'Song (slowed)'), null);
+  return errors;
+}
+
+/// White noise, optionally lowpassed at [lowpassHz], with short full-band bursts (like the
+/// harmonics of clipping) when [bursts]. Quantised to 16 bits.
+Float32List _noise(int length, {double? lowpassHz, bool bursts = false}) {
+  const sr = 44100;
+  final rnd = math.Random(7);
+  final white = Float64List(length + 512);
+  for (var i = 0; i < white.length; i++) {
+    white[i] = (rnd.nextDouble() - 0.5) * 0.4;
+  }
+  final out = Float64List(length);
+  if (lowpassHz == null) {
+    out.setRange(0, length, white);
+  } else {
+    // windowed sinc, 511 taps
+    const half = 255;
+    final fc = lowpassHz / sr;
+    final h = Float64List(2 * half + 1);
+    for (var i = -half; i <= half; i++) {
+      final sinc = i == 0 ? 2 * fc : math.sin(2 * math.pi * fc * i) / (math.pi * i);
+      final w = 0.42 + 0.5 * math.cos(math.pi * i / half) + 0.08 * math.cos(2 * math.pi * i / half);
+      h[i + half] = sinc * w;
+    }
+    for (var i = 0; i < length; i++) {
+      var s = 0.0;
+      for (var k = 0; k < h.length; k++) {
+        s += h[k] * white[i + k];
+      }
+      out[i] = s;
+    }
+  }
+  if (bursts) {
+    for (var at = 5000; at + 96 < length; at += 20480) {
+      for (var i = 0; i < 96; i++) {
+        out[at + i] = (rnd.nextDouble() - 0.5) * 1.8;
+      }
+    }
+  }
+  final q = Float32List(length);
+  for (var i = 0; i < length; i++) {
+    q[i] = (out[i].clamp(-0.99, 0.99) * 32767).round() / 32768;
+  }
+  return q;
+}
+
+/// Where Danon sees more than Sillon: a lowpass hidden behind short bursts, which only the
+/// typical spectrum shows. A full-band signal with the same bursts must stay authentic.
+List<String> checkHiddenWall() {
+  final errors = <String>[];
+  void expect(bool ok, String what) {
+    if (!ok) errors.add(what);
+  }
+
+  const info = TrackInfo(container: 'FLAC', lossless: true, codec: 'FLAC', sampleRate: 44100, bitDepth: 16);
+  const length = 44100 * 8;
+  QualityAnalysis run(Float32List x) => analyzePcm([x], 44100, declaredBits: 16);
+
+  final masked = run(_noise(length, lowpassHz: 17000, bursts: true));
+  expect(!masked.cutoffOk, 'the bursts hide the wall from the average spectrum (drop ${masked.cliffDb})');
+  final at = masked.hiddenCutoffHz;
+  expect(at != null && (at - 17000).abs() < 400, 'the typical spectrum finds it near 17 kHz ($at)');
+  final v = judgeTrack(info, masked);
+  expect(v.key == 'suspect-lossless' && v.flags['lossyOrigin'] == true, 'judged suspect (${v.key})');
+  expect(v.reasons.length >= 2 && v.reasons.first.contains('Between the bursts'), 'and says why (${v.reasons})');
+
+  final saved = QualityAnalysis.fromJson(obj(jsonDecode(jsonEncode(masked.toJson()))));
+  expect(saved.hiddenCutoffHz == at && judgeTrack(info, saved).key == v.key, 'the measure is saved');
+
+  final open = run(_noise(length, bursts: true));
+  expect(open.hiddenCutoffHz == null, 'no wall, nothing hidden (${open.hiddenCutoffHz})');
+  expect(judgeTrack(info, open).key == 'lossless', 'a full-band signal with bursts stays authentic');
+
+  final plain = run(_noise(length, lowpassHz: 17000));
+  expect(plain.cutoffOk && plain.hiddenCutoffHz == null, 'a wall the average shows needs no second pass');
+  expect(judgeTrack(info, plain).key == 'fake-lossless', 'and stays fake lossless (${judgeTrack(info, plain).key})');
   return errors;
 }
 

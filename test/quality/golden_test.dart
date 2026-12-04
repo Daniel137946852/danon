@@ -6,9 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'demo_signals.dart';
 import 'golden_checks.dart';
+import 'wav_file_checks.dart';
 
 void main() {
   final golden = loadGolden();
+
+  test('a WAV read block by block gives the same measures as one held in memory', () {
+    expect(checkWavBlocks(), isEmpty);
+  });
 
   test('judgeTrack gives the same verdicts as the JavaScript engine', () {
     final errors = checkVerdicts(golden);
@@ -17,6 +22,10 @@ void main() {
 
   test("where Danon's wording differs from it", () {
     expect(checkDanonWording(), isEmpty);
+  });
+
+  test('a lowpass hidden behind short bursts is found, and only then', () {
+    expect(checkHiddenWall(), isEmpty);
   });
 
   group('analyzePcm matches the JavaScript engine on demo signals', () {

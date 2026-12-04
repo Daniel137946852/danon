@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import '../local_lists/store.dart';
 import '../quality/store.dart';
 import 'common.dart';
 import 'manifest.dart';
@@ -24,6 +25,7 @@ import 'manifest.dart';
 const restorableItems = {
   'prefs.json',
   'search_history.json',
+  localListsFileName,
   'quality',
   'plugins',
   'plugin-data',
@@ -82,6 +84,7 @@ String? _itemOf(String name) {
   switch (rel) {
     case 'prefs.json':
     case 'search_history.json':
+    case localListsFileName:
       return rel;
     case 'quality/index.json':
     case 'quality/settings.json':
@@ -195,6 +198,23 @@ void _extract(ArchiveFile e, String target) {
     );
   } on Object {
     _deleteQuietly(part);
+    throw BackupException('"${e.name}" is damaged inside the backup, so nothing was restored.');
+  }
+}
+
+/// Writes a data entry into the staging folder. That folder only counts once it is
+/// complete (pending.json comes last), so a small file needs no `.part` of its own, which
+/// halves the time a big library's thousands of analysis files take.
+void _stage(ArchiveFile e, String target) {
+  if (e.size > 4 * 1024 * 1024) return _extract(e, target);
+  try {
+    Directory(p.dirname(target)).createSync(recursive: true);
+    final bytes = e.readBytes();
+    if (bytes == null || bytes.length != e.size) throw FormatException('size', e.name);
+    File(target).writeAsBytesSync(bytes);
+  } on FileSystemException catch (err) {
+    throw BackupException('Could not write $target: ${err.osError?.message ?? err.message}');
+  } on Object {
     throw BackupException('"${e.name}" is damaged inside the backup, so nothing was restored.');
   }
 }
@@ -318,17 +338,20 @@ Future<RestoreResult> stageRestore(
     _deleteQuietly(pending);
     Directory(stageData).createSync(recursive: true);
     final items = <String>{};
-    for (final e in data) {
+    for (final (i, e) in data.indexed) {
       check();
       report(BackupStep('Restoring your data', done, total, p.basename(e.name)));
-      _extract(e, safeJoin(stageData, e.name.substring('data/'.length)));
+      _stage(e, safeJoin(stageData, e.name.substring('data/'.length)));
       items.add(_itemOf(e.name)!);
       done += e.size;
-      await Future<void>.delayed(Duration.zero);
+      // Lets a "cancel" come in.
+      if (i % 20 == 19) await Future<void>.delayed(Duration.zero);
     }
+    await Future<void>.delayed(Duration.zero);
 
     _rewritePrefs(stageData, manifest, newFolders);
     _rewriteQuality(stageData, pathMap, mtimeOf);
+    _rewriteLists(stageData, pathMap);
 
     File(p.join(pending, 'pending.json')).writeAsStringSync(
       jsonEncode({
@@ -408,6 +431,22 @@ void _rewriteQuality(String stageData, Map<String, String> pathMap, Map<String, 
     final from = File(p.join(dir, '${QualityStore.keyFor(old)}.bin'));
     if (from.existsSync()) from.renameSync(p.join(dir, '${QualityStore.keyFor(fresh)}.bin'));
   }
+}
+
+/// Follows the music to its new place in the liked songs and playlists too. A damaged file
+/// stops the restore, like damaged settings.
+void _rewriteLists(String stageData, Map<String, String> pathMap) {
+  final f = File(p.join(stageData, localListsFileName));
+  if (!f.existsSync()) return;
+  final LocalListsData lists;
+  try {
+    lists = LocalListsData.decode(f.readAsStringSync());
+  } on Object {
+    throw const BackupException(
+      'The likes and playlists in the backup are damaged, so nothing was restored.',
+    );
+  }
+  if (lists.relink(pathMap) > 0) f.writeAsStringSync(lists.encode(), flush: true);
 }
 
 // ───────── step 2: at the next start ─────────

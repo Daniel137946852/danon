@@ -359,6 +359,22 @@ Future<List<String>> checkInstall() async {
     r.expect(_list(other).join() == 'readme.txt', 'nothing written there');
     r.expect(canWriteInto(app) && !canWriteInto(p.join(dir.path, 'no such folder')), 'writable test');
 
+    // Files Danon stopped shipping are removed, and only from a folder that is Danon's.
+    for (final name in [...retiredFiles, 'libmpv-2.dll']) {
+      _put(app, name, 'old library');
+      _put(other, name, 'not ours');
+    }
+    r.expect(removeRetiredFiles(other) == 0 && _list(other).length == 4, 'a folder without Danon keeps everything');
+    _put(app, 'YesPlayMusic.exe', 'upstream');
+    r.expect(removeRetiredFiles(app) == 0, 'kept where YesPlayMusic lives too');
+    File(p.join(app, 'YesPlayMusic.exe')).deleteSync();
+    r.expect(removeRetiredFiles(app) == retiredFiles.length, 'the retired files are removed');
+    r.expect(
+      _list(app).join(',') == 'Danon.exe,data/app.so,data/flutter_assets/added.txt,flutter_windows.dll,libmpv-2.dll,my notes.txt',
+      'and nothing else: ${_list(app)}',
+    );
+    r.expect(removeRetiredFiles(app) == 0, 'a second start finds nothing');
+
     // From the zip to the installed program.
     final app2 = p.join(dir.path, 'app2');
     _oldProgram(app2);

@@ -9,6 +9,7 @@
 // [LiveSpectrum.targets] returns null and the bars fall back to their
 // procedural motion.
 
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
@@ -25,6 +26,8 @@ class LiveSpectrum {
     this._clearTapFn,
     this._isLinuxOverride,
     this._available = false,
+    this._activateFn,
+    this._isWindowsOverride,
   ]);
 
   @visibleForTesting
@@ -34,7 +37,17 @@ class LiveSpectrum {
     void Function()? clearTap,
     bool isLinux = false,
     bool available = true,
-  }) : this._(readTap, readRate, clearTap, isLinux, available);
+    void Function(bool on)? activate,
+    bool isWindows = false,
+  }) : this._(
+         readTap,
+         readRate,
+         clearTap,
+         isLinux,
+         available,
+         activate,
+         isWindows,
+       );
 
   static final _defaultInstance = LiveSpectrum._();
 
@@ -88,8 +101,45 @@ class LiveSpectrum {
 
   /// Whether the app is playing. Windows captures the whole output device,
   /// so capture only runs while the app plays.
+  ///
+  /// FORK CHANGE: and only while something asks for levels. Capture used to run
+  /// whenever music played, waking the processor a hundred times a second with
+  /// the window minimised and no bars anywhere. The first [targets] call now
+  /// starts it and a few seconds without one stop it.
   set playing(bool on) {
-    if (_available && Platform.isWindows) _tapActive(on ? 1 : 0);
+    _playing = on;
+    if (!on) _stopCapture();
+  }
+
+  final void Function(bool on)? _activateFn;
+  final bool? _isWindowsOverride;
+  bool get _windows => _isWindowsOverride ?? Platform.isWindows;
+  bool _playing = false;
+  bool _asked = false;
+  Timer? _idle;
+
+  /// Capture stops after one to two of these without a [targets] call.
+  static const captureIdle = Duration(seconds: 2);
+
+  void _activate(bool on) =>
+      _activateFn != null ? _activateFn(on) : _tapActive(on ? 1 : 0);
+
+  void _wanted() {
+    _asked = true;
+    if (_idle != null || !_playing || !_windows) return;
+    _activate(true);
+    _idle = Timer.periodic(captureIdle, (_) {
+      if (!_asked) _stopCapture();
+      _asked = false;
+    });
+  }
+
+  void _stopCapture() {
+    final idle = _idle;
+    if (idle == null) return;
+    idle.cancel();
+    _idle = null;
+    _activate(false);
   }
 
   final _pcm = Float32List(spectrumWindow);
@@ -136,6 +186,7 @@ class LiveSpectrum {
   /// once per frame however many bars ask. null when no audio has flowed yet.
   Float64List? targets(Duration now) {
     if (!_available) return null;
+    _wanted();
     if (_held) return _analyzer.output;
     if (now == _frame) return _analyzer.output;
     final prev = _frame;

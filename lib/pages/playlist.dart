@@ -736,12 +736,17 @@ class _Panel extends StatelessWidget {
                             color: Color(0xFF6A3FB5),
                             shape: BoxShape.circle,
                           ),
-                          child: tx(
-                            d.owner.isEmpty ? '?' : d.owner.characters.first,
-                            11,
-                            w: w800,
-                            c: white,
-                          ),
+                          // FORK CHANGE: playlists of local files have no owner: a note, not "?"
+                          child: d.owner.isEmpty && d.source == 'local'
+                              ? const Ico('music', size: 13, color: white)
+                              : tx(
+                                  d.owner.isEmpty
+                                      ? '?'
+                                      : d.owner.characters.first,
+                                  11,
+                                  w: w800,
+                                  c: white,
+                                ),
                         ),
                         const SizedBox(width: 8),
                         tx(meta, 13, w: w600, c: wa(0.75)),

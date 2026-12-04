@@ -261,8 +261,28 @@ class QualityStore {
     return LoadedIndex(const {}, setAside: aside);
   }
 
-  /// Writes the whole index, atomically.
-  Future<void> save(Iterable<QualityRecord> records) async {
+  /// How long results may wait before being written, while a library is being analysed.
+  /// The whole index is rewritten each time, so a big library is written less often.
+  static Duration saveDelay(int records) => Duration(seconds: 4 + records ~/ 250);
+
+  /// The save under way, if any: two at once would write the same temporary file.
+  Future<void> _saving = Future.value();
+
+  /// Writes the whole index, atomically. Saves follow one another.
+  Future<void> save(Iterable<QualityRecord> records) {
+    final snapshot = List.of(records);
+    final previous = _saving;
+    return _saving = () async {
+      try {
+        await previous;
+      } on Object {
+        // Whoever asked for that save was told.
+      }
+      await _write(snapshot);
+    }();
+  }
+
+  Future<void> _write(List<QualityRecord> records) async {
     await Directory(dir).create(recursive: true);
     final text = jsonEncode({
       'version': qualityIndexVersion,

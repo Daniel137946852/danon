@@ -185,6 +185,29 @@ InstallReport installFiles({
   return InstallReport(replaced: moves.length - added, added: added, unchanged: unchanged);
 }
 
+/// Files an earlier Danon shipped that no version uses any more: upstream's WinSparkle
+/// updater, which Danon never switched on. An update only touches the files of the new
+/// package, so without [removeRetiredFiles] they would stay in the folder.
+const List<String> retiredFiles = ['auto_updater_windows_plugin.dll', 'WinSparkle.dll'];
+
+/// Deletes [retiredFiles] from the program's folder [appDir], and returns how many went.
+/// Nothing is deleted in a folder that does not hold Danon, nor where YesPlayMusic is
+/// installed too (Danon unzipped over it): that program still needs them.
+int removeRetiredFiles(String appDir) {
+  if (!File(p.join(appDir, 'Danon.exe')).existsSync() ||
+      File(p.join(appDir, 'YesPlayMusic.exe')).existsSync()) {
+    return 0;
+  }
+  var removed = 0;
+  for (final name in retiredFiles) {
+    final file = File(p.join(appDir, name));
+    if (!file.existsSync()) continue;
+    _tryDelete(file.path);
+    if (!file.existsSync()) removed++;
+  }
+  return removed;
+}
+
 /// Removes what an update left in the program's folder: the replaced files. Returns how many
 /// could not be removed yet (the journal is kept until there are none).
 int cleanUpAfterUpdate(String journalPath) {

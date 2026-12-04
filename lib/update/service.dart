@@ -189,6 +189,8 @@ class SelfUpdate extends ChangeNotifier {
       try {
         final left = cleanUpAfterUpdate(journalPathIn(workDir));
         if (left > 0) AppLog.write('I', 'update: $left replaced files will be removed later');
+        final retired = removeRetiredFiles(appDir);
+        if (retired > 0) AppLog.write('I', 'update: removed $retired files Danon no longer uses');
       } on Object catch (e) {
         AppLog.write('W', 'update: cleanup: $e');
       }

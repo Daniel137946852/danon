@@ -13,8 +13,10 @@ import 'cover_color.dart';
 import 'data.dart';
 import 'l10n/l10n.dart';
 import 'library_pagination.dart';
+import 'local_lists/store.dart';
 import 'music/local/local_index.dart';
 import 'music/local/local_source.dart';
+import 'music/local/wav_tags.dart';
 import 'music/lrc.dart' as lrc;
 import 'cache/audio_cache.dart';
 import 'cache/image_cache.dart';
@@ -123,6 +125,7 @@ class AppState extends ChangeNotifier {
         .then((_) {}, onError: (_) {});
     _restorePlayer();
     _loadSearchHistory();
+    _loadLocalLikes(); // FORK CHANGE
     pos.addListener(_savePlayerSoon);
   }
 
@@ -335,6 +338,39 @@ class AppState extends ChangeNotifier {
   final Sources sources = Sources();
   LocalSource? local;
 
+  // ───── FORK CHANGE: likes and playlists of local files (lib/local_lists/) ─────
+
+  late final LocalLists localLists = LocalLists(
+    p.join(supportDir(), localListsFileName),
+  );
+
+  /// Puts the saved likes of local files into [liked], and the saved local albums into
+  /// [savedAlbums].
+  void _loadLocalLikes() {
+    liked.addAll([for (final t in localLists.liked) 'local:${t.path}']);
+    savedAlbums.addAll(localLists.savedAlbums);
+  }
+
+  /// The lists were changed from outside the music source (relink, forgotten files): shows
+  /// them as they are now.
+  void reloadLocalLists() {
+    localLists.reload();
+    liked.removeWhere((k) => k.startsWith('local:'));
+    _likeKnown.removeWhere((k) => k.startsWith('local:'));
+    savedAlbums.removeWhere((id) => !id.startsWith('@'));
+    _loadLocalLikes();
+    _dropLocalPlaylists();
+    _libraries.remove('local');
+    notifyListeners();
+  }
+
+  /// Playlist pages and menus of local files are built again at their next use.
+  void _dropLocalPlaylists() {
+    _direct.removeWhere((k, _) => k.startsWith('local/playlist/'));
+    _directInflight.removeWhere((k, _) => k.startsWith('local/playlist/'));
+    _editable.remove('local');
+  }
+
   /// Local albums (for the shelf).
   List<Album> libraryAlbums = const [];
   final Map<String, List<Track>> _albumTracks = {};
@@ -439,8 +475,11 @@ class AppState extends ChangeNotifier {
     if (local != null || musicFolders.isEmpty) return;
     final cached = loadLocalIndex(_localIndexPath());
     if (cached.isEmpty) return;
-    final src = LocalSource(folders: musicFolders, cacheDir: _cacheDir())
-      ..hydrate(cached);
+    final src = LocalSource(
+      folders: musicFolders,
+      cacheDir: _cacheDir(),
+      lists: localLists, // FORK CHANGE
+    )..hydrate(cached);
     if (src.trackCount == 0) return;
     local = src;
     sources.add(src);
@@ -550,7 +589,11 @@ class AppState extends ChangeNotifier {
         : (customFolders
               ? const <LocalEntry>[]
               : loadLocalIndex(_localIndexPath()));
-    final src = LocalSource(folders: targetFolders, cacheDir: _cacheDir());
+    final src = LocalSource(
+      folders: targetFolders,
+      cacheDir: _cacheDir(),
+      lists: localLists, // FORK CHANGE
+    );
     _scanSrc = src;
     final sinceNotify = Stopwatch()..start();
     await src.scan(
@@ -598,6 +641,8 @@ class AppState extends ChangeNotifier {
     final lyricsPrefix = '${src.id}/lyrics/';
     _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
+    _dropLocalPlaylists(); // FORK CHANGE: they show the files that are there now
+    _repairQueuedWavs(src); // FORK CHANGE
     final current = track;
     final ref = current.ref;
     if (ref != null &&
@@ -2497,6 +2542,33 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('player: $e');
     }
+  }
+
+  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a WAV or AIFF file's
+  /// title read wrongly, and no length: those songs take what the library says now.
+  void _repairQueuedWavs(LocalSource src) {
+    bool wrong(Track t) {
+      final ref = t.ref;
+      if (ref == null || ref.source != src.id) return false;
+      final type = audioTypes[p.extension(ref.id).toLowerCase()];
+      return (type == 'wav' || type == 'aiff') &&
+          (t.seconds == 0 || [t.title, t.artist, t.album].any(looksGarbled));
+    }
+
+    if (!queue.any(wrong)) return;
+    final entries = {for (final e in src.entries) e.path: e};
+    // The same object stands for the same song in both orders of the queue.
+    final replaced = Map<Track, Track>.identity();
+    Track fresh(Track t) => replaced.putIfAbsent(t, () {
+      final e = wrong(t) ? entries[t.ref!.id] : null;
+      return e == null ? t : Track.of(src.track(e));
+    });
+    queue = [for (final t in queue) fresh(t)];
+    if (_unshuffled case final original?) {
+      _unshuffled = [for (final t in original) fresh(t)];
+    }
+    _playerStructureChanged();
+    _savePlayerSoon();
   }
 
   static LoopMode _parseLoopMode(Object? raw) => switch (raw) {
@@ -4472,6 +4544,11 @@ class AppState extends ChangeNotifier {
           (_) {
             _likeKnown.add(k);
             _libraryTrack(s, tr, on);
+            // FORK CHANGE: the local "Liked Songs" playlist and its card follow
+            if (s is LocalSource) {
+              _playlistChanged(s.id, LocalSource.likedPlaylistId);
+              notifyListeners();
+            }
           },
           onError: (Object e) {
             set(!on);
@@ -5121,6 +5198,16 @@ class AppState extends ChangeNotifier {
           );
           return;
         }
+      }
+    } else {
+      // FORK CHANGE: upstream forgets a saved local album at the next start
+      try {
+        localLists.setAlbumSaved(al.id, on);
+      } on ListsException catch (e) {
+        set(!on);
+        notifyListeners();
+        showToast(e.message);
+        return;
       }
     }
     showToast(on ? L.toastAlbumSaved(al.title) : L.toastAlbumUnsaved);

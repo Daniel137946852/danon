@@ -89,11 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "0xTangerine" "\0"
+            // FORK CHANGE: this program is not published by YesPlayMusic's author, whose
+            // copyright stays.
+            VALUE "CompanyName", "Danon" "\0"
             VALUE "FileDescription", "Danon" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "Danon" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 0xTangerine" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 0xTangerine (YesPlayMusic) and Danon contributors, GPL-3.0" "\0"
             VALUE "OriginalFilename", "Danon.exe" "\0"
             VALUE "ProductName", "Danon" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

@@ -25,6 +25,32 @@ constexpr UINT kTrayId = 1;
 constexpr UINT_PTR kSaveFrameTimer = 1;
 constexpr UINT kSaveFrameDelayMs = 500;
 
+// FORK CHANGE: some seconds after the window is minimised or closed to the tray,
+// the memory the program is not using goes back to Windows (most of it); what is
+// needed again, to go on playing or to show the window, comes back page by page
+// in a few milliseconds. While it stays out of sight this is repeated now and
+// then: pausing and changing tracks bring pages back.
+constexpr UINT_PTR kGiveMemoryBackTimer = 2;
+constexpr UINT kGiveMemoryBackDelayMs = 5000;
+constexpr UINT kGiveMemoryBackAgainMs = 3 * 60 * 1000;
+// Also once after a minute behind other windows: paused there, next to nothing
+// is needed again until the window is used.
+constexpr UINT_PTR kBackgroundTimer = 3;
+constexpr UINT kBackgroundDelayMs = 60 * 1000;
+
+void GiveMemoryBackSoon(HWND hwnd, bool out_of_sight) {
+  if (out_of_sight) {
+    SetTimer(hwnd, kGiveMemoryBackTimer, kGiveMemoryBackDelayMs, nullptr);
+  } else {
+    KillTimer(hwnd, kGiveMemoryBackTimer);
+  }
+}
+
+void GiveMemoryBack() {
+  SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1),
+                           static_cast<SIZE_T>(-1));
+}
+
 // Sent to top-level windows when Explorer restarts; tray icons must be re-added.
 const UINT kTaskbarCreated = RegisterWindowMessage(L"TaskbarCreated");
 
@@ -382,6 +408,17 @@ void FlutterWindow::RestoreWindow() {
   SetForegroundWindow(hwnd);
 }
 
+// FORK CHANGE: closed to the tray, the window was hidden but Flutter was never
+// told, and went on animating a window nobody could see (more processor time
+// than when shown, with the sound output captured for the playing bars). Its view
+// is shrunk to nothing meanwhile, which is how a minimised window already says it.
+void FlutterWindow::FitView(bool in_sight) {
+  if (!flutter_controller_ || !flutter_controller_->view()) return;
+  const RECT area = in_sight ? GetClientArea() : RECT{};
+  MoveWindow(flutter_controller_->view()->GetNativeWindow(), area.left, area.top,
+             area.right - area.left, area.bottom - area.top, TRUE);
+}
+
 void FlutterWindow::ShowTrayMenu(POINT at) {
   HWND hwnd = GetHandle();
   HMENU menu = CreatePopupMenu();
@@ -640,6 +677,23 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         SaveWindowFrame(hwnd);
         return 0;
       }
+      if (wparam == kGiveMemoryBackTimer) {
+        KillTimer(hwnd, kGiveMemoryBackTimer);
+        if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+          GiveMemoryBack();
+          SetTimer(hwnd, kGiveMemoryBackTimer, kGiveMemoryBackAgainMs, nullptr);
+        }
+        return 0;
+      }
+      if (wparam == kBackgroundTimer) {
+        KillTimer(hwnd, kBackgroundTimer);
+        if (GetForegroundWindow() != hwnd) GiveMemoryBack();
+        return 0;
+      }
+      break;
+    case WM_SHOWWINDOW:
+      GiveMemoryBackSoon(hwnd, wparam == FALSE);
+      FitView(wparam != FALSE);
       break;
     case WM_NCCALCSIZE: {
       // Drop the title bar but keep the frame on the other three sides, so the
@@ -669,9 +723,15 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_SIZE:
       SendWindowState(active_);
       SetTimer(hwnd, kSaveFrameTimer, kSaveFrameDelayMs, nullptr);
+      GiveMemoryBackSoon(hwnd, wparam == SIZE_MINIMIZED);
       break;
     case WM_ACTIVATE:
       SendWindowState(LOWORD(wparam) != WA_INACTIVE);
+      if (LOWORD(wparam) == WA_INACTIVE) {
+        SetTimer(hwnd, kBackgroundTimer, kBackgroundDelayMs, nullptr);
+      } else {
+        KillTimer(hwnd, kBackgroundTimer);
+      }
       break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();

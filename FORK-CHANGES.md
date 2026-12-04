@@ -20,6 +20,19 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
 - `lib/updater.dart`: update checks look at this repository's releases
   (`Daniel137946852/danon`) instead of upstream's. The user agent is `Danon/<version>`.
 
+## Removed: Sparkle / WinSparkle
+
+Upstream's other updater (package `auto_updater`) is only used by builds made with
+`--dart-define=YPM_SPARKLE=true`. Danon never builds with it, so `WinSparkle.dll` was shipped
+and loaded into the program for nothing.
+
+- `pubspec.yaml`, `pubspec.lock`, the generated plugin registrants, `lib/updater.dart`,
+  `lib/whatsnew/ui/whats_new_pill.dart`, `THIRD_PARTY_NOTICES*.md`: the dependency is gone.
+  `windows/CMakeLists.txt`: so is the ARM64 work-around that only concerned it.
+- `lib/update/install.dart`: an update only touches the files of the new package, so the two
+  DLLs left by an earlier Danon are deleted 20 s after start (never in a folder that also
+  holds `YesPlayMusic.exe`).
+
 ## Name and identity
 
 - Application name is **Danon**: window title, About page, executable
@@ -31,7 +44,10 @@ Based on upstream `v3.1.1` (commit `42cb6b8`).
   `windows/runner/window_frame.cpp` and `AppState.supportDir()` must stay in sync.
 - Application icon is the Danon logo: `assets/app_icon.png` (About page, notification
   icon) and `windows/runner/resources/app_icon.ico` (executable, window, taskbar and
-  tray; sizes 16 to 256). The macOS and Linux icons are still upstream's.
+  tray; sizes 16 to 256), both re-compressed without any change to their pixels. The macOS
+  and Linux icons are still upstream's.
+- `windows/runner/Runner.rc`: the publisher in the file properties is `Danon`; upstream's
+  copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
 
 ## Added: audio quality analysis
@@ -45,9 +61,10 @@ file. Nothing leaves the computer.
   (Sillon's `engine.js`): `fft`, `analysis`, `verdict`, `container` (file headers), `wav`,
   `wav_file`, `mpv_decode` (decoding through the libmpv the app already ships, in its own
   mpv instance), `worker` (one file, in an isolate), `store` (results in
-  `%APPDATA%\Danon\quality`, atomic writes, backup, a damaged index is set aside), `service`
-  (background queue that follows the local library), `ui/` (badge, detail dialog,
-  spectrogram, Lab page).
+  `%APPDATA%\Danon\quality`, atomic writes one after another, spaced out for a big library,
+  backup, a damaged index is set aside), `service` (background queue that follows the local
+  library), `ui/` (badge, detail dialog, spectrogram, Lab page). Decoded audio is measured
+  while it is read from disk, block by block, so a track is never whole in memory.
 - `lib/pages/album.dart`, `lib/pages/library.dart`: a quality badge on analysed local tracks
   (nothing is shown for tracks from other sources or not analysed yet).
 - `lib/pages/settings.dart`: a new Settings tab, "Audio quality" (the Lab).
@@ -57,24 +74,53 @@ file. Nothing leaves the computer.
   decoded audio). `test/app/plugin_ui_host_test.dart`: one flaky upstream test now waits
   for its dialog instead of racing the plugin runtime.
 
+One pass goes beyond Sillon's engine: when the average spectrum shows no lowpass, the median
+over time is looked at too. Short bursts (the harmonics of a clipped, very loud master, for
+instance) can blur a wall that the track shows nearly all the time. It only counts when it is
+unmistakable (a 20 dB drop, 30 dB between both sides, under 19.3 kHz) and the verdict is then
+"Suspect lossless", never "Fake". Measures carry a version number: tracks measured by an
+older one are analysed again.
+
+## Added: likes and playlists for local files
+
+Upstream has the screens (hearts on songs and albums, "Add to playlist", playlist cards and
+pages, rename, delete, reorder) but only plugin sources can keep them: for local files a
+heart was forgotten at the next start and there were no playlists. The local source now
+offers them, with the upstream screens unchanged (one detail: the round badge of a local
+playlist shows a note instead of "?", `lib/pages/playlist.dart`). Saved albums are
+remembered by the id made from their tags.
+
+- `lib/local_lists/store.dart` (new, pure Dart): `%APPDATA%\Danon\local-library.json`, atomic
+  writes, a `.bak` refreshed at most every six hours, an unreadable file set aside as
+  `.corrupt-<date>`, nothing changed when saving fails. A track is kept by path and size.
+- `lib/music/local/local_source.dart`: the like and playlist operations. Liked songs also show
+  up as a fixed "Liked Songs" playlist. Files that are away (disconnected drive) keep their
+  places and are only left out of what is shown.
+- `lib/state.dart`: loads the likes at startup and refreshes the pages after changes.
+- Backup, restore and moved files carry and follow them (below). Nothing leaves the computer.
+- `test/local_lists/`, `tool/local_lists_check.dart`.
+
 ## Added: backup, restore and moved files
 
 A complete backup of the library as one `.zip`, a restore that never leaves the data half
 replaced, and a way to find music again after it was moved. Nothing leaves the computer.
 
-- `lib/backup/` (new, pure Dart): `create` (the zip: settings, search history, audio quality
-  analyses and spectrograms, optionally plugins and their data, optionally the music with
-  lyrics and covers; written as `.part`, read back, then renamed), `restore` (step 1 reads
+- `lib/backup/` (new, pure Dart): `create` (the zip: settings, search history, likes and
+  playlists of local files, audio quality analyses and spectrograms, optionally plugins and
+  their data, optionally the music with lyrics and covers; written as `.part`, read back, then
+  renamed), `restore` (step 1 reads
   the whole archive, checks every name, writes the music where the person chose and stages
   the data in `restore-pending/`, touching nothing of the current data; step 2 swaps the
   staged data in at the next start, keeps the replaced data in `before-restore-<date>/`,
   and undoes the moves already done if one fails), `relink` (finds moved files by name and
-  size, never guesses between equals; analyses follow the files), `jobs` (runs the long
+  size, never guesses between equals; analyses, likes and playlist places follow), `jobs` (runs the long
   work in an isolate with progress and cancel), `manifest`, `common`, `ui/backup_tab`.
 - `lib/main.dart`: applies a waiting restore first thing at startup, before the data is read.
 - `lib/pages/settings.dart`: a new Settings tab, "Backup".
 - `lib/quality/service.dart`, `lib/quality/store.dart`: analyses can be moved to a file's new
   path (and its spectrogram renamed) or forgotten.
+- Small data files (a big library has thousands of analysis files) are read and written in
+  one call each, and restored ones go straight into the staging folder.
 - `test/backup/`, `tool/backup_check.dart`: round trips on a fake library (accents, emoji,
   4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
   `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
@@ -93,8 +139,8 @@ a newer Danon is published. Nothing is downloaded before the person asks for it.
   "Update x.y.z" and "What's New" with a dot until read).
 - `assets/changelog.json` (new): the notes. The tests require an entry for the app version
   and that it is the newest one.
-- `lib/version.dart`, `pubspec.yaml`: version 3.2.0, Danon's own numbering (its first
-  release, built on YesPlayMusic 3.1.1).
+- `lib/version.dart`, `pubspec.yaml`: Danon's own numbering (3.2.0 was its first release,
+  built on YesPlayMusic 3.1.1).
 - `lib/updater.dart`: keeps the release text, date and files for the notice, and refuses a
   release page that is not on github.com. `DANON_UPDATE_API` (tests only) replaces GitHub's
   address by a fake server on the same computer; any other address is ignored. The check
@@ -114,8 +160,8 @@ draft release.
 ## Added: one-click update (Windows)
 
 When a newer Danon is published, "Update now" (Settings > What's New) downloads it, installs it
-over the running program and restarts. Upstream's installer-based updater (WinSparkle) is not
-used: Danon is a portable folder.
+over the running program and restarts. It replaces upstream's installer-based updater
+(WinSparkle, removed): Danon is a portable folder.
 
 - What leaves the computer, and only after the click: the download of the release's zip and
   `.sha256` files from `github.com`, which redirects to `*.githubusercontent.com`. No
@@ -171,6 +217,92 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
   local source uses the hook. `dart tool/lyrics_check.dart --real` also asks the real
   lrclib.net about a famous song.
 
+## Fixed: crash on quitting (Windows)
+
+`windows/runner/main.cpp`: after an app-wide quit (`exitApplication`, used by "Update now" and
+"Quit Danon") the message loop ends with the window still open, and the Flutter engine was only
+destroyed after `CoUninitialize`: the process ended with an access violation in
+`flutter_windows.dll`. The window is now destroyed before COM is closed, as the tray's Quit
+does.
+
+## Fixed: crash at the first scan of a big library (Windows)
+
+The first scan works out a colour for every album cover before showing the library. The
+engine decodes each cover and the colour code reads it back from the graphics card; with the
+hundreds of covers of a big library the NVIDIA driver (`nvwgf2umx.dll`) crashed with an access
+violation, or the scan never ended (seen with 250 albums on an RTX 4070 laptop, also in
+3.2.0 and with unchanged upstream code; not with a few dozen albums).
+
+- `lib/windows_thumbnail.dart` (new): the 48x48 copy is made by the Windows Imaging Component,
+  on the processor, in a background isolate.
+- `lib/cover_color.dart`: uses it on Windows; the engine's way stays for other systems and for
+  pictures Windows cannot read. The colour algorithm is unchanged. Resizing differs a little:
+  on a sample of 27 covers, 25 colours were the same within 16/255, one differed by 19 and one
+  cover with two equally strong colours got the other one. Colours already cached are kept.
+- `tool/thumbnail_check.dart` (Windows).
+
+## Known: rare NVIDIA driver crash (Flutter 3.50.0 and 3.50.1, also upstream and 3.2.0)
+
+About one first start in two hundred ended in an access violation in `nvwgf2umx.dll`. A crash
+dump showed a picture being uploaded from Flutter's IO thread (`ImageDecoderImpeller`,
+`GL_Flush`) while the raster thread was creating render targets: the ANGLE race of
+flutter/flutter#196618 and #196846. The big-library crash above is the same race. It is fixed
+by flutter/flutter#196897 (Direct3D multithread protection), cherry-picked to Flutter's 3.50
+branch but not in a release yet (3.50.2 expected). Checked with that branch: published 3.2.0
+finished 3 of 12 first starts on a 5000-track library, the old cover colour code on the fixed
+engine 18 of 18; 200 first starts on a small library without a crash. Switching to the Skia
+renderer does not avoid it (1 crash in 120 starts).
+
+When 3.50.2 is out: set `FLUTTER_VERSION` in `.github/workflows/build-windows.yml`, build,
+repeat the starts; the processor-side cover colours could then give way to upstream's again.
+
+## Fixed: WAV titles and lengths
+
+The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
+as Latin-1, while tools write UTF-8 (garbled titles), and stops at a `data` chunk announced
+larger than the file, as in WAVs written to a pipe (length 0:00).
+
+- `lib/music/local/wav_tags.dart` (new): reads that text as UTF-8 when it is valid UTF-8, and
+  takes the length from what the file really holds. It reads the `NAME` / `AUTH` chunks of
+  AIFF the same way.
+- `lib/music/local/local_source.dart`: uses it for `.wav` files (a readable ID3 value still
+  comes first) and `.aiff` files. A cached one with no length or with garbled text is read
+  again at the next scan.
+- Not corrected (rare): MP3 ID3v2 text stored as UTF-16 big-endian comes out garbled from the
+  same library.
+- `lib/state.dart`: songs of a saved queue that carry those wrong values take the library's.
+- `test/local_wav/`, `tool/wav_tags_check.dart`.
+
+## Lighter (Windows)
+
+Nothing visible changes. Measured on a laptop with an RTX 4070 driving the screen:
+
+- `windows/runner/flutter_window.cpp`: five seconds after the window is minimised or closed
+  to the tray, and every three minutes while it stays so, the process gives its working set
+  back (`SetProcessWorkingSetSize(-1, -1)`). While playing, the private working set went from
+  about 140 MB to 17 MB minimised and 40 MB in the tray; the window answered 14 ms after
+  being restored. The pages come back from Windows' standby and compressed memory as they are
+  used; the memory the process has committed does not change. The same happens once after a
+  minute behind other windows: paused there, about 5 MB stay resident; playing, it climbs back
+  to about 100 MB within minutes.
+- `windows/runner/flutter_window.cpp` (`FitView`): closing to the tray hid the window without
+  telling Flutter (upstream too): the view stayed "visible", so frames were still drawn and,
+  on a page with the playing bars, they went on animating (2.5 % of a core against 0.45 %
+  minimised). The view is now shrunk to nothing while hidden, as Windows does on minimise.
+- `lib/ui/graphics_tidy.dart` (new), `lib/main.dart`: what past animations needed stays in
+  graphics memory until more frames are drawn, so a still window kept it. Three seconds after
+  the last frame the same picture is drawn again, 60 times over three seconds, and not again
+  within 20 seconds. After the start: about 95 MB of graphics memory instead of 170 MB, for
+  about a third of a second of processor time.
+- `lib/music/live_spectrum.dart`: the WASAPI loopback capture for the playing bars ran all the
+  time something played (a thread waking 100 times a second). It now runs only while the bars
+  ask for levels.
+
+Tried and rejected: drawing on the integrated GPU (`GpuPreference::LowPowerPreference`). With
+the screen wired to the discrete GPU it cost 110 to 140 MB more memory and more processor
+time, for 60 to 130 MB less dedicated memory. Rendering without the GPU is not possible with
+this engine (Impeller has no software back end).
+
 ## Left as upstream on purpose
 
 - Dart package name (`yesplaymusic`), method channel names, plugin identifiers
@@ -189,7 +321,8 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
   `flutter test`, builds the Windows x64 release and publishes a portable zip with its
   SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
   release" ticked, also creates a DRAFT release (the tag is created when the draft is
-  published). No secrets, no signing.
+  published; the run that this tag starts makes no second draft). No secrets, no signing.
+  The zip is compressed with Deflate's strongest setting.
 - `README.md`: a short "Danon" section at the top says what Danon is and where to download
   it; the rest is upstream's README, unchanged (its download table and badges describe the
   original project).

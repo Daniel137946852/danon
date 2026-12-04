@@ -1,7 +1,7 @@
 // Danon: backup, restore and relink of the library, the "Backup" tab of Settings.
 //
 // Three blocks: make a backup, restore one, and find the files that were moved (their
-// analyses follow them instead of being measured again).
+// analyses, likes and places in playlists follow them).
 
 import 'dart:async';
 import 'dart:io';
@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../../local_lists/store.dart';
 import '../../music/local/local_source.dart' show audioTypes;
 import '../../quality/service.dart';
 import '../../quality/ui/quality_visuals.dart';
@@ -60,6 +61,19 @@ List<String> _filterNotFound(List<String> folders) => [
   for (final f in folders)
     if (!Directory(f).existsSync()) f,
 ];
+
+/// Files that have an analysis, a like or a place in a playlist, and are gone.
+Future<List<KnownFile>> _findMissing(Map<String, int> listed) async {
+  final analysed = await QualityService.instance.missingFiles();
+  final seen = {for (final k in analysed) k.path};
+  return [
+    ...analysed,
+    ...await findMissingInBackground([
+      for (final MapEntry(:key, :value) in listed.entries)
+        if (!seen.contains(key)) KnownFile(key, value),
+    ]),
+  ];
+}
 
 Future<BackupInfo> _inspect(String path) => Isolate.run(() => inspectBackup(path));
 
@@ -149,7 +163,7 @@ class _BackupTabState extends State<BackupTab> {
     setState(() => _checking = true);
     final folders = List<String>.of(context.appRead.musicFolders);
     try {
-      final missing = await QualityService.instance.missingFiles();
+      final missing = await _findMissing(context.appRead.localLists.knownFiles());
       final gone = await _foldersNotFound(folders);
       if (!mounted) return;
       setState(() {
@@ -306,6 +320,7 @@ class _BackupTabState extends State<BackupTab> {
       if (info.items.contains('prefs.json')) 'settings',
       if (info.items.contains('quality')) _plural(m.analyses, 'analysis', 'analyses'),
       if (info.items.contains('search_history.json')) 'search history',
+      if (info.items.contains(localListsFileName)) 'likes and playlists',
       if (info.items.contains('plugins')) 'plugins',
       if (info.items.contains('plugin-data')) 'plugin data',
       if (m.files.isNotEmpty)
@@ -316,8 +331,8 @@ class _BackupTabState extends State<BackupTab> {
       text:
           'Made on ${_when(m.createdAtMs)}${m.appVersion.isEmpty ? '' : ' with Danon ${m.appVersion}'}.\n'
           'It contains: ${has.join(', ')}.\n\n'
-          'The restore is finished the next time Danon starts. Your current settings and analyses '
-          'are then replaced, and kept in a "before-restore" folder in case you want them back.',
+          'The restore is finished the next time Danon starts. What it contains then replaces '
+          'what you have now, which is kept in a "before-restore" folder in case you want it back.',
       ok: 'Continue',
     );
     if (!ok || !mounted) return;
@@ -356,8 +371,8 @@ class _BackupTabState extends State<BackupTab> {
     final ok = await _confirm(
       title: 'Delete the kept data?',
       text:
-          'This deletes the settings and analyses that earlier restores replaced '
-          '(${_size(_previousBytes)}). They cannot be recovered.',
+          'This deletes the data that earlier restores replaced '
+          '(${_size(_previousBytes)}). It cannot be recovered.',
       ok: 'Delete',
       danger: true,
     );
@@ -395,8 +410,15 @@ class _BackupTabState extends State<BackupTab> {
       );
       return;
     }
-    // The analyses move first, so the scan that follows finds them up to date.
-    final moved = await QualityService.instance.relink(found.matches);
+    // The analyses and lists move first, so the scan that follows finds them up to date.
+    await QualityService.instance.relink(found.matches);
+    try {
+      app.localLists.relink({for (final m in found.matches) m.oldPath: m.newPath});
+    } on ListsException catch (e) {
+      _say(e.message, bad: true);
+      return;
+    }
+    app.reloadLocalLists();
     final root = p.normalize(dir);
     final covered = app.musicFolders.any((f) => f == root || p.isWithin(f, root));
     if (covered) {
@@ -407,7 +429,7 @@ class _BackupTabState extends State<BackupTab> {
     if (!mounted) return;
     final rest = found.ambiguous.length;
     _say(
-      '${_plural(moved, 'track')} found again, with their analyses.'
+      '${_plural(found.matches.length, 'track')} found again; analyses, likes and playlists follow.'
       '${covered ? '' : ' The folder was added to your music.'}'
       '${rest > 0 ? ' ${_plural(rest, 'file')} skipped: several files fit and Danon does not guess.' : ''}',
     );
@@ -417,17 +439,27 @@ class _BackupTabState extends State<BackupTab> {
   Future<void> _forget() async {
     final missing = _missing;
     if (missing == null || missing.isEmpty) return;
+    final app = context.appRead;
     final ok = await _confirm(
       title: 'Forget ${_plural(missing.length, 'missing track')}?',
       text:
-          'Their analyses are deleted. If the files come back later, they are analysed again.',
+          'Their analyses are deleted, and they leave your liked songs and playlists. '
+          'If the files come back later, they are analysed again.',
       ok: 'Forget',
       danger: true,
     );
     if (!ok || !mounted) return;
-    final n = await QualityService.instance.forget([for (final k in missing) k.path]);
+    final paths = [for (final k in missing) k.path];
+    await QualityService.instance.forget(paths);
+    try {
+      app.localLists.forget(paths);
+    } on ListsException catch (e) {
+      _say(e.message, bad: true);
+      return;
+    }
+    app.reloadLocalLists();
     if (!mounted) return;
-    _say('Forgot ${_plural(n, 'analysis', 'analyses')}.');
+    _say('Forgot ${_plural(paths.length, 'missing track')}.');
     unawaited(_checkMissing());
   }
 
@@ -457,7 +489,7 @@ class _BackupTabState extends State<BackupTab> {
                       ? 'Copies your music folders into the backup, with lyrics and covers.'
                       : 'Copies your music folders into the backup, with lyrics and covers: '
                             '${_plural(entries.length, 'track')}, about ${_size(libraryBytes)}. '
-                            'Off, the backup is small: settings and analyses only.',
+                            'Off, the backup is small: settings, analyses, likes and playlists.',
                 ),
                 Container(height: 1, color: P.line),
                 _settingRow(
@@ -610,12 +642,12 @@ class _BackupTabState extends State<BackupTab> {
                   missing == null
                       ? (_checking ? 'Checking…' : 'Not checked yet')
                       : missing.isEmpty
-                      ? 'Every analysed file is where it was'
-                      : '${_plural(missing.length, 'analysed track')} can no longer be found',
+                      ? 'Every file Danon remembers is where it was'
+                      : '${_plural(missing.length, 'track')} can no longer be found',
                   Btn(label: 'Check again', enabled: !busy && !_checking, onTap: _checkMissing),
                   hint:
                       'After moving your music to another drive or computer, point Danon at its new place: '
-                      'files are recognised by name and size, and their analyses follow them instead of being measured again.',
+                      'files are recognised by name and size, and their analyses, likes and places in playlists follow them.',
                 ),
                 if (_missingFolders.isNotEmpty) ...[
                   Container(height: 1, color: P.line),

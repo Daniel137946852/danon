@@ -24,7 +24,7 @@ class WhatsNewCluster extends StatelessWidget {
       listenable: Listenable.merge([s, u]),
       builder: (context, _) {
         void open() => openSettings(app, SettingsTab.whatsNew);
-        final newer = u.native ? null : u.latest;
+        final newer = u.latest;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [

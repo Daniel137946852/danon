@@ -16,11 +16,13 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../../l10n/l10n.dart';
+import '../../local_lists/store.dart';
 import '../../sort_order.dart';
 import '../lrc.dart';
 import '../models.dart';
 import '../source.dart';
 import 'mp3_info.dart';
+import 'wav_tags.dart';
 
 /// Extensions the local source can play → Stream.type.
 const audioTypes = {
@@ -78,10 +80,18 @@ class LocalEntry {
 
 class LocalSource extends Source {
   /// [folders]: folders to scan; [cacheDir]: where covers extracted from tags are stored.
-  LocalSource({required this.folders, required this.cacheDir});
+  /// FORK CHANGE: [lists] keeps likes and playlists of local files.
+  LocalSource({required this.folders, required this.cacheDir, this.lists});
 
   final List<String> folders;
   final String cacheDir;
+
+  /// FORK CHANGE: likes and playlists of local files (see lib/local_lists/). Without it the
+  /// source offers neither, as upstream.
+  final LocalLists? lists;
+
+  /// The id of the playlist that shows the liked songs.
+  static const likedPlaylistId = 'liked';
 
   @override
   SourceInfo get info => SourceInfo(
@@ -91,7 +101,7 @@ class LocalSource extends Source {
   );
 
   @override
-  final Set<String> ops = const {
+  late final Set<String> ops = {
     Op.home,
     Op.search,
     Op.library,
@@ -99,6 +109,20 @@ class LocalSource extends Source {
     Op.artist,
     Op.lyrics,
     Op.stream,
+    // FORK CHANGE
+    if (lists != null) ...const [
+      Op.liked,
+      Op.isLiked,
+      Op.like,
+      Op.playlists,
+      Op.playlist,
+      Op.createPlaylist,
+      Op.renamePlaylist,
+      Op.deletePlaylist,
+      Op.addToPlaylist,
+      Op.removeFromPlaylist,
+      Op.movePlaylistTrack,
+    ],
   };
 
   @override
@@ -430,6 +454,144 @@ class LocalSource extends Source {
       albums: albums,
     );
   }
+
+  // ───── FORK CHANGE: liked songs and playlists ─────
+  // Files that are not in the library right now (a disconnected drive, a moved folder) stay in
+  // the lists and come back with it; they are only left out of what is shown.
+
+  LocalLists get _lists =>
+      lists ?? (throw const SourceError(SourceErrorKind.unsupported));
+
+  /// Runs a change of the lists, turning its failure into words for the person.
+  T _saved<T>(T Function(LocalLists lists) change) {
+    final l = _lists;
+    try {
+      return change(l);
+    } on ListsException catch (e) {
+      throw SourceError(SourceErrorKind.failed, e.message);
+    }
+  }
+
+  ListedTrack _listed(String path) => ListedTrack(path, size: _byPath[path]?.size ?? 0);
+
+  /// Positions in [list] of the tracks that are in the library.
+  List<int> _present(List<ListedTrack> list) => [
+    for (final (i, t) in list.indexed)
+      if (_byPath.containsKey(t.path)) i,
+  ];
+
+  /// The songs of [list] that are in the library; "added" is when they joined the list.
+  List<Track> _listTracks(List<ListedTrack> list) => [
+    for (final i in _present(list))
+      _addedAt(track(_byPath[list[i].path]!), list[i].addedMs),
+  ];
+
+  Track _addedAt(Track t, int ms) => ms <= 0
+      ? t
+      : Track(
+          id: t.id,
+          source: t.source,
+          name: t.name,
+          artists: t.artists,
+          album: t.album,
+          duration: t.duration,
+          added: DateTime.fromMillisecondsSinceEpoch(ms).toIso8601String(),
+        );
+
+  Playlist _playlistOf(
+    String id,
+    String name,
+    List<ListedTrack> list, {
+    bool fixed = false,
+    bool withTracks = false,
+  }) {
+    final present = _present(list);
+    var cover = '';
+    for (final i in present) {
+      cover = _albumCover(_byPath[list[i].path]!);
+      if (cover.isNotEmpty) break;
+    }
+    return Playlist(
+      id: id,
+      name: name,
+      imageUrl: _uri(cover),
+      trackCount: present.length,
+      mine: true,
+      fixed: fixed,
+      tracks: withTracks ? _listTracks(list) : const [],
+    );
+  }
+
+  static const _likedName = 'Liked Songs';
+
+  @override
+  Future<TrackPage> liked({int offset = 0}) async =>
+      offset > 0 ? const TrackPage() : TrackPage(tracks: _listTracks(_lists.liked));
+
+  @override
+  Future<Map<String, bool>> isLiked(List<String> ids) async {
+    final all = {for (final t in _lists.liked) t.path};
+    return {for (final id in ids) id: all.contains(id)};
+  }
+
+  @override
+  Future<void> like(String id, bool on) async =>
+      _saved((l) => l.setLiked(id, on, size: _byPath[id]?.size ?? 0));
+
+  @override
+  Future<List<Playlist>> playlists() async {
+    final l = _lists;
+    return [
+      if (_present(l.liked).isNotEmpty)
+        _playlistOf(likedPlaylistId, _likedName, l.liked, fixed: true),
+      for (final p in l.playlists) _playlistOf(p.id, p.name, p.tracks),
+    ];
+  }
+
+  @override
+  Future<Playlist> playlist(String id) async {
+    final l = _lists;
+    if (id == likedPlaylistId) {
+      return _playlistOf(id, _likedName, l.liked, fixed: true, withTracks: true);
+    }
+    final p = l.playlist(id);
+    if (p == null) {
+      throw const SourceError(SourceErrorKind.failed, 'This playlist no longer exists.');
+    }
+    return _playlistOf(p.id, p.name, p.tracks, withTracks: true);
+  }
+
+  @override
+  Future<Playlist> createPlaylist(String name) async => _saved((l) {
+    final p = l.create(name);
+    return _playlistOf(p.id, p.name, p.tracks);
+  });
+
+  @override
+  Future<void> renamePlaylist(String id, String name) async =>
+      _saved((l) => l.rename(id, name));
+
+  @override
+  Future<void> deletePlaylist(String id) async => _saved((l) => l.delete(id));
+
+  @override
+  Future<void> addToPlaylist(String id, List<String> trackIds) async =>
+      _saved((l) => l.add(id, trackIds.map(_listed)));
+
+  @override
+  Future<void> removeFromPlaylist(String id, List<String> trackIds) async =>
+      _saved((l) => l.remove(id, trackIds));
+
+  /// [from] and [to] are positions among the songs shown.
+  @override
+  Future<void> movePlaylistTrack(String id, int from, int to) async => _saved((l) {
+    final p = l.playlist(id);
+    final shown = p == null ? const <int>[] : _present(p.tracks);
+    if (from < 0 || from >= shown.length || to < 0 || to >= shown.length) {
+      throw const ListsException('The playlist changed meanwhile. Try again.');
+    }
+    l.move(id, shown[from], shown[to]);
+  });
 
   @override
   Future<AudioStream> stream(String id, {String quality = 'high'}) async {
@@ -783,10 +945,14 @@ tags.AudioMetadata _readScanMetadata(File file) {
     folderCover = coverIn(albumFolder);
   }
 
+  final isWav = p.extension(path).toLowerCase() == '.wav';
+  final isAiff = audioTypes[p.extension(path).toLowerCase()] == 'aiff';
   if (cached != null &&
       cached.modified.millisecondsSinceEpoch ==
           stat.modified.millisecondsSinceEpoch &&
-      cached.size == stat.size) {
+      cached.size == stat.size &&
+      // FORK CHANGE: a WAV or AIFF that an earlier version read wrongly is read again.
+      !((isWav || isAiff) && _readWrongly(cached))) {
     if (folderCover.isNotEmpty) {
       // Folder covers always take precedence over embedded art, so tags don't need re-reading.
       return (_cloneEntry(cached, path: path, cover: folderCover), false);
@@ -805,20 +971,30 @@ tags.AudioMetadata _readScanMetadata(File file) {
     m = null;
   }
 
+  // FORK CHANGE: the text of WAV and AIFF files and the length of WAV files, which the
+  // library gets wrong (wav_tags.dart). A readable value from an ID3 tag still comes first.
+  final wav = isWav ? readWavTags(f) : (isAiff ? readAiffTags(f) : null);
+  String? text(String? ofFile, String? ofLibrary) {
+    final library = _clean(ofLibrary);
+    if (ofFile == null || wav == null) return library;
+    return wav.hasId3 && library != null && !looksGarbled(library) ? library : _clean(ofFile);
+  }
+
   final (fileArtist, fileTitle) = _fromFilename(
     p.basenameWithoutExtension(path),
   );
-  final title = _clean(m?.title) ?? fileTitle;
-  var artists = splitArtists(_clean(m?.artist) ?? '');
+  final title = text(wav?.title, m?.title) ?? fileTitle;
+  var artists = splitArtists(text(wav?.artist, m?.artist) ?? '');
   if (artists.isEmpty && m != null) {
     artists = [for (final s in m.performers) ...splitArtists(s)];
   }
   if (artists.isEmpty && fileArtist.isNotEmpty) artists = [fileArtist];
-  final album = _clean(m?.album) ?? '';
+  final album = text(wav?.album, m?.album) ?? '';
   final albumArtist = _clean(m?.albumArtist) ?? '';
 
   final isMp3 = p.extension(path).toLowerCase() == '.mp3';
-  final duration = (isMp3 ? infoHeaderDuration(f) : null) ?? m?.duration;
+  var duration = (isMp3 ? infoHeaderDuration(f) : null) ?? m?.duration;
+  if (duration == null || duration == Duration.zero) duration = wav?.duration;
 
   var cover = folderCover;
   if (cover.isEmpty && m != null && m.pictures.isNotEmpty) {
@@ -847,6 +1023,10 @@ tags.AudioMetadata _readScanMetadata(File file) {
     true,
   );
 }
+
+/// FORK CHANGE: no length, or text that looks like UTF-8 read as Latin-1.
+bool _readWrongly(LocalEntry e) =>
+    e.durationMs == 0 || [e.title, e.album, ...e.artists].any(looksGarbled);
 
 String? _clean(String? s) {
   final t = s?.replaceAll('\x00', '').trim();
