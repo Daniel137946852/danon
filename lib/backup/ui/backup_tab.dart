@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../../l10n/danon.dart';
 import '../../local_lists/store.dart';
 import '../../music/local/local_source.dart' show audioTypes;
 import '../../quality/service.dart';
@@ -28,7 +29,7 @@ import '../jobs.dart';
 import '../relink.dart';
 import '../restore.dart';
 
-const _zipGroup = XTypeGroup(label: 'Danon backup', extensions: ['zip']);
+XTypeGroup get _zipGroup => XTypeGroup(label: tr('Danon backup'), extensions: const ['zip']);
 
 String _size(num bytes) {
   if (bytes < 1024) return '${bytes.round()} B';
@@ -39,7 +40,7 @@ String _size(num bytes) {
     v /= 1024;
     i++;
   }
-  return '${v.toStringAsFixed(v < 10 ? 1 : 0)} ${units[i]}';
+  return trNumber('${v.toStringAsFixed(v < 10 ? 1 : 0)} ${units[i]}');
 }
 
 String _when(int ms) {
@@ -48,8 +49,6 @@ String _when(int ms) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
 }
-
-String _plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 
 // The background work lives in top-level functions on purpose: a closure given to
 // Isolate.run inside a State method can drag the whole State (and its widgets) along when
@@ -196,11 +195,11 @@ class _BackupTabState extends State<BackupTab> {
     try {
       return await job.result;
     } on BackupCancelled {
-      _say('Cancelled.');
+      _say(tr('Cancelled.'));
     } on BackupException catch (e) {
-      _say(e.message, bad: true);
+      _say(trMessage(e.message), bad: true);
     } on Object catch (e) {
-      _say('Something went wrong: $e', bad: true);
+      _say(tr('Something went wrong: {0}', [e]), bad: true);
     } finally {
       unawaited(_sub?.cancel());
       _sub = null;
@@ -218,15 +217,18 @@ class _BackupTabState extends State<BackupTab> {
   static String _pluginList(List<BackupPlugin> plugins) {
     String some(List<String> what, String any) => what.contains('*')
         ? any
-        : '${what.take(4).join(', ')}${what.length > 4 ? ' and ${what.length - 4} more' : ''}';
+        : what.length > 4
+        ? tr('{0} and {1} more', [what.take(4).join(', '), what.length - 4])
+        : what.join(', ');
     return [
       for (final x in plugins.take(8))
         '• ${x.name}: ${[
-          if (x.programs.isNotEmpty) 'asks to start ${some(x.programs, 'any program')}',
-          if (x.network.isNotEmpty) 'connects to ${some(x.network, 'any site')}',
-          if (x.programs.isEmpty && x.network.isEmpty) 'no network, no programs',
+          if (x.programs.isNotEmpty)
+            tr('asks to start {0}', [some(x.programs, tr('any program'))]),
+          if (x.network.isNotEmpty) tr('connects to {0}', [some(x.network, tr('any site'))]),
+          if (x.programs.isEmpty && x.network.isEmpty) tr('no network, no programs'),
         ].join('; ')}',
-      if (plugins.length > 8) '• and ${plugins.length - 8} more',
+      if (plugins.length > 8) tr('• and {0} more', [plugins.length - 8]),
     ].join('\n');
   }
 
@@ -234,7 +236,7 @@ class _BackupTabState extends State<BackupTab> {
     required String title,
     required String text,
     required String ok,
-    String cancel = 'Cancel',
+    String? cancel,
     bool danger = false,
   }) {
     final done = Completer<bool>();
@@ -258,7 +260,7 @@ class _BackupTabState extends State<BackupTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Btn(label: cancel, onTap: close),
+              Btn(label: cancel ?? tr('Cancel'), onTap: close),
               const SizedBox(width: 10),
               Btn(
                 label: ok,
@@ -281,9 +283,9 @@ class _BackupTabState extends State<BackupTab> {
   Future<void> _backup() async {
     final app = context.appRead;
     final where = await getSaveLocation(
-      acceptedTypeGroups: const [_zipGroup],
+      acceptedTypeGroups: [_zipGroup],
       suggestedName: 'Danon-backup-${dayOf(DateTime.now())}.zip',
-      confirmButtonText: 'Save backup',
+      confirmButtonText: tr('Save backup'),
     );
     if (where == null || !mounted) return;
     var out = where.path;
@@ -291,7 +293,7 @@ class _BackupTabState extends State<BackupTab> {
     // What the app keeps in memory for a few seconds goes to disk first.
     await QualityService.instance.flush();
     final res = await _run(
-      'Making the backup',
+      tr('Making the backup'),
       startBackup(
         BackupOptions(
           supportDir: _support,
@@ -307,10 +309,11 @@ class _BackupTabState extends State<BackupTab> {
     if (res == null) return;
     final r = res;
     final parts = [
-      'Backup saved (${_size(r.bytes)}): ${r.path}',
-      if (r.musicFiles > 0) '${_plural(r.musicFiles, 'music file')} included.',
+      tr('Backup saved ({0}): {1}', [_size(r.bytes), r.path]),
+      if (r.musicFiles > 0)
+        trN(r.musicFiles, '{0} music file included.', '{0} music files included.'),
       if (r.missingFolders.isNotEmpty)
-        'Not found, so left out: ${r.missingFolders.join(', ')}.',
+        tr('Not found, so left out: {0}.', [r.missingFolders.join(', ')]),
     ];
     _say(parts.join(' '));
   }
@@ -319,8 +322,8 @@ class _BackupTabState extends State<BackupTab> {
 
   Future<void> _restore() async {
     final file = await openFile(
-      acceptedTypeGroups: const [_zipGroup],
-      confirmButtonText: 'Open backup',
+      acceptedTypeGroups: [_zipGroup],
+      confirmButtonText: tr('Open backup'),
     );
     if (file == null || !mounted) return;
     final path = file.path;
@@ -328,54 +331,68 @@ class _BackupTabState extends State<BackupTab> {
     try {
       info = await _inspect(path);
     } on BackupException catch (e) {
-      _say(e.message, bad: true);
+      _say(trMessage(e.message), bad: true);
       return;
     }
     if (!mounted) return;
     final m = info.manifest;
     final has = [
-      if (info.items.contains('prefs.json')) 'settings',
-      if (info.items.contains('quality')) _plural(m.analyses, 'analysis', 'analyses'),
-      if (info.items.contains('search_history.json')) 'search history',
-      if (info.items.contains(localListsFileName)) 'likes and playlists',
-      if (info.items.contains('plugins')) 'plugins',
-      if (info.items.contains('plugin-data')) 'plugin data',
+      if (info.items.contains('prefs.json')) tr('settings'),
+      if (info.items.contains('quality'))
+        trN(m.analyses, '{0} analysis', '{0} analyses'),
+      if (info.items.contains('search_history.json')) tr('search history'),
+      if (info.items.contains(localListsFileName)) tr('likes and playlists'),
+      if (info.items.contains('plugins')) tr('plugins'),
+      if (info.items.contains('plugin-data')) tr('plugin data'),
       if (m.files.isNotEmpty)
-        'music (${_plural(m.files.length, 'file')}, ${_size(m.musicBytes)})',
+        trN(m.files.length, 'music ({0} file, {1})', 'music ({0} files, {1})', [
+          _size(m.musicBytes),
+        ]),
     ];
     final ok = await _confirm(
-      title: 'Restore this backup?',
-      text:
-          'Made on ${_when(m.createdAtMs)}${m.appVersion.isEmpty ? '' : ' with Danon ${m.appVersion}'}.\n'
-          'It contains: ${has.join(', ')}.\n\n'
+      title: tr('Restore this backup?'),
+      text: [
+        m.appVersion.isEmpty
+            ? tr('Made on {0}.', [_when(m.createdAtMs)])
+            : tr('Made on {0} with Danon {1}.', [_when(m.createdAtMs), m.appVersion]),
+        tr('It contains: {0}.', [has.join(', ')]),
+        '',
+        tr(
           'The restore is finished the next time Danon starts. What it contains then replaces '
           'what you have now, which is kept in a "before-restore" folder in case you want it back.',
-      ok: 'Continue',
+        ),
+      ].join('\n'),
+      ok: tr('Continue'),
     );
     if (!ok || !mounted) return;
     // Plugins are programs: they come only with a yes of their own.
     var withPlugins = false;
     if (info.plugins.isNotEmpty) {
       withPlugins = await _confirm(
-        title: 'Restore its plugins too?',
-        text:
+        title: tr('Restore its plugins too?'),
+        text: [
+          tr(
             'Plugins are programs made by other people, and they run as soon as Danon starts. '
-            'Say yes only if this backup is yours, or if you trust whoever made it.\n\n'
-            '${_pluginList(info.plugins)}\n\n'
+            'Say yes only if this backup is yours, or if you trust whoever made it.',
+          ),
+          _pluginList(info.plugins),
+          tr(
             'They replace the plugins you have now. The right to start programs and to update by '
-            'themselves stays off until you turn it on again in Settings > Plugins.',
-        ok: 'Restore plugins',
-        cancel: 'Leave them out',
+            'themselves stays off until you turn it on again in Settings → Plugins.',
+          ),
+        ].join('\n\n'),
+        ok: tr('Restore plugins'),
+        cancel: tr('Leave them out'),
       );
       if (!mounted) return;
     }
     String? dest;
     if (m.files.isNotEmpty) {
-      dest = await getDirectoryPath(confirmButtonText: 'Put the music here');
+      dest = await getDirectoryPath(confirmButtonText: tr('Put the music here'));
       if (dest == null || !mounted) return;
     }
     final res = await _run(
-      'Restoring',
+      tr('Restoring'),
       startRestore(
         RestoreOptions(
           zipPath: path,
@@ -389,16 +406,30 @@ class _BackupTabState extends State<BackupTab> {
     final r = res;
     setState(_refreshRestoreState);
     _say(
-      'Ready. ${r.musicFiles > 0 ? '${_plural(r.musicFiles, 'music file')} put in place'
-              '${r.musicReused > 0 ? ' (${r.musicReused} already there)' : ''}. ' : ''}'
-      'Quit Danon and open it again to finish.',
+      [
+        tr('Ready.'),
+        if (r.musicFiles > 0 && r.musicReused > 0)
+          trN(
+            r.musicFiles,
+            '{0} music file put in place ({1} already there).',
+            '{0} music files put in place ({1} already there).',
+            [r.musicReused],
+          )
+        else if (r.musicFiles > 0)
+          trN(
+            r.musicFiles,
+            '{0} music file put in place.',
+            '{0} music files put in place.',
+          ),
+        tr('Quit Danon and open it again to finish.'),
+      ].join(' '),
     );
   }
 
   void _cancelRestore() {
     cancelPendingRestore(_support);
     setState(_refreshRestoreState);
-    _say('The waiting restore was cancelled. Nothing was changed.');
+    _say(tr('The waiting restore was cancelled. Nothing was changed.'));
   }
 
   void _quit() {
@@ -407,18 +438,19 @@ class _BackupTabState extends State<BackupTab> {
 
   Future<void> _deletePrevious() async {
     final ok = await _confirm(
-      title: 'Delete the kept data?',
-      text:
-          'This deletes the data that earlier restores replaced '
-          '(${_size(_previousBytes)}). It cannot be recovered.',
-      ok: 'Delete',
+      title: tr('Delete the kept data?'),
+      text: tr(
+        'This deletes the data that earlier restores replaced ({0}). It cannot be recovered.',
+        [_size(_previousBytes)],
+      ),
+      ok: tr('Delete'),
       danger: true,
     );
     if (!ok || !mounted) return;
     final n = await _deletePreviousIn(_support);
     if (!mounted) return;
     setState(_refreshRestoreState);
-    _say('Deleted ${_plural(n, 'folder')} of old data.');
+    _say(trN(n, 'Deleted {0} folder of old data.', 'Deleted {0} folders of old data.'));
   }
 
   // ───────── moved files ─────────
@@ -427,10 +459,10 @@ class _BackupTabState extends State<BackupTab> {
     final missing = _missing;
     if (missing == null || missing.isEmpty) return;
     final app = context.appRead;
-    final dir = await getDirectoryPath(confirmButtonText: 'Look here');
+    final dir = await getDirectoryPath(confirmButtonText: tr('Look here'));
     if (dir == null || !mounted) return;
     final plan = await _run(
-      'Looking for your files',
+      tr('Looking for your files'),
       startRelinkPlan(
         RelinkRequest(
           missing: missing,
@@ -443,8 +475,13 @@ class _BackupTabState extends State<BackupTab> {
     final found = plan;
     if (found.matches.isEmpty) {
       _say(
-        'No file of that folder matches a missing track (${_plural(found.scanned, 'audio file')} looked at). '
-        'A file is recognised by its name and size.',
+        trN(
+          found.scanned,
+          'No file of that folder matches a missing track ({0} audio file looked at). '
+          'A file is recognised by its name and size.',
+          'No file of that folder matches a missing track ({0} audio files looked at). '
+          'A file is recognised by its name and size.',
+        ),
       );
       return;
     }
@@ -453,7 +490,7 @@ class _BackupTabState extends State<BackupTab> {
     try {
       app.localLists.relink({for (final m in found.matches) m.oldPath: m.newPath});
     } on ListsException catch (e) {
-      _say(e.message, bad: true);
+      _say(trMessage(e.message), bad: true);
       return;
     }
     app.reloadLocalLists();
@@ -467,9 +504,20 @@ class _BackupTabState extends State<BackupTab> {
     if (!mounted) return;
     final rest = found.ambiguous.length;
     _say(
-      '${_plural(found.matches.length, 'track')} found again; analyses, likes and playlists follow.'
-      '${covered ? '' : ' The folder was added to your music.'}'
-      '${rest > 0 ? ' ${_plural(rest, 'file')} skipped: several files fit and Danon does not guess.' : ''}',
+      [
+        trN(
+          found.matches.length,
+          '{0} track found again; analyses, likes and playlists follow.',
+          '{0} tracks found again; analyses, likes and playlists follow.',
+        ),
+        if (!covered) tr('The folder was added to your music.'),
+        if (rest > 0)
+          trN(
+            rest,
+            '{0} file skipped: several files fit and Danon does not guess.',
+            '{0} files skipped: several files fit and Danon does not guess.',
+          ),
+      ].join(' '),
     );
     unawaited(_checkMissing());
   }
@@ -479,11 +527,16 @@ class _BackupTabState extends State<BackupTab> {
     if (missing == null || missing.isEmpty) return;
     final app = context.appRead;
     final ok = await _confirm(
-      title: 'Forget ${_plural(missing.length, 'missing track')}?',
-      text:
-          'Their analyses are deleted, and they leave your liked songs and playlists. '
-          'If the files come back later, they are analysed again.',
-      ok: 'Forget',
+      title: trN(
+        missing.length,
+        'Forget {0} missing track?',
+        'Forget {0} missing tracks?',
+      ),
+      text: tr(
+        'Their analyses are deleted, and they leave your liked songs and playlists. '
+        'If the files come back later, they are analysed again.',
+      ),
+      ok: tr('Forget'),
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -492,12 +545,12 @@ class _BackupTabState extends State<BackupTab> {
     try {
       app.localLists.forget(paths);
     } on ListsException catch (e) {
-      _say(e.message, bad: true);
+      _say(trMessage(e.message), bad: true);
       return;
     }
     app.reloadLocalLists();
     if (!mounted) return;
-    _say('Forgot ${_plural(paths.length, 'missing track')}.');
+    _say(trN(paths.length, 'Forgot {0} missing track.', 'Forgot {0} missing tracks.'));
     unawaited(_checkMissing());
   }
 
@@ -506,6 +559,7 @@ class _BackupTabState extends State<BackupTab> {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
+    Localizations.maybeLocaleOf(context); // built again when the language changes
     final entries = app.local?.entries ?? const [];
     final libraryBytes = entries.fold<int>(0, (s, e) => s + e.size);
     final busy = _job != null;
@@ -517,24 +571,32 @@ class _BackupTabState extends State<BackupTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _section(
-            'Back up your library',
+            tr('Back up your library'),
             Column(
               children: [
                 _settingRow(
-                  'Include my music files',
+                  tr('Include my music files'),
                   Toggle(value: _withMusic, onChanged: busy ? (_) {} : (v) => setState(() => _withMusic = v)),
                   hint: entries.isEmpty
-                      ? 'Copies your music folders into the backup, with lyrics and covers.'
-                      : 'Copies your music folders into the backup, with lyrics and covers: '
-                            '${_plural(entries.length, 'track')}, about ${_size(libraryBytes)}. '
-                            'Off, the backup is small: settings, analyses, likes and playlists.',
+                      ? tr('Copies your music folders into the backup, with lyrics and covers.')
+                      : trN(
+                          entries.length,
+                          'Copies your music folders into the backup, with lyrics and covers: '
+                          '{0} track, about {1}. '
+                          'Off, the backup is small: settings, analyses, likes and playlists.',
+                          'Copies your music folders into the backup, with lyrics and covers: '
+                          '{0} tracks, about {1}. '
+                          'Off, the backup is small: settings, analyses, likes and playlists.',
+                          [_size(libraryBytes)],
+                        ),
                 ),
                 Container(height: 1, color: P.line),
                 _settingRow(
-                  'Include plugins and their data',
+                  tr('Include plugins and their data'),
                   Toggle(value: _withPlugins, onChanged: busy ? (_) {} : (v) => setState(() => _withPlugins = v)),
-                  hint:
-                      'Plugins can store sign-in details. Keep the file private if you turn this on.',
+                  hint: tr(
+                    'Plugins can store sign-in details. Keep the file private if you turn this on.',
+                  ),
                 ),
                 Container(height: 1, color: P.line),
                 SizedBox(
@@ -542,7 +604,7 @@ class _BackupTabState extends State<BackupTab> {
                   child: Row(
                     children: [
                       Btn(
-                        label: 'Create backup…',
+                        label: tr('Create backup…'),
                         kind: BtnKind.primary,
                         icon: 'download',
                         enabled: !busy,
@@ -551,7 +613,9 @@ class _BackupTabState extends State<BackupTab> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: tx(
-                          'Your settings are copied as they are, including an MCP token if you set one.',
+                          tr(
+                            'Your settings are copied as they are, including an MCP token if you set one.',
+                          ),
                           12,
                           w: w500,
                           c: P.faint,
@@ -570,7 +634,7 @@ class _BackupTabState extends State<BackupTab> {
           ],
           const SizedBox(height: 28),
           _section(
-            'Restore',
+            tr('Restore'),
             Column(
               children: [
                 if (_pending != null) ...[
@@ -582,11 +646,14 @@ class _BackupTabState extends State<BackupTab> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              tx('A restore is waiting for Danon to restart', 15, w: w700),
+                              tx(tr('A restore is waiting for Danon to restart'), 15, w: w700),
                               const SizedBox(height: 4),
                               tx(
-                                'From ${_pending!.source}, prepared ${_when(_pending!.createdAtMs)}. '
-                                'It is applied when Danon starts again: use Quit Danon here (closing the window can leave it running in the tray).',
+                                tr(
+                                  'From {0}, prepared {1}. '
+                                  'It is applied when Danon starts again: use Quit Danon here (closing the window can leave it running in the tray).',
+                                  [_pending!.source, _when(_pending!.createdAtMs)],
+                                ),
                                 12,
                                 w: w500,
                                 c: P.faint,
@@ -597,9 +664,9 @@ class _BackupTabState extends State<BackupTab> {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        Btn(label: 'Cancel it', enabled: !busy, onTap: _cancelRestore),
+                        Btn(label: tr('Cancel it'), enabled: !busy, onTap: _cancelRestore),
                         const SizedBox(width: 10),
-                        Btn(label: 'Quit Danon', kind: BtnKind.primary, onTap: _quit),
+                        Btn(label: tr('Quit Danon'), kind: BtnKind.primary, onTap: _quit),
                       ],
                     ),
                   ),
@@ -610,7 +677,7 @@ class _BackupTabState extends State<BackupTab> {
                   child: Row(
                     children: [
                       Btn(
-                        label: 'Restore from backup…',
+                        label: tr('Restore from backup…'),
                         icon: 'folder',
                         enabled: !busy,
                         onTap: _restore,
@@ -618,7 +685,7 @@ class _BackupTabState extends State<BackupTab> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: tx(
-                          'The backup is read completely before anything is replaced.',
+                          tr('The backup is read completely before anything is replaced.'),
                           12,
                           w: w500,
                           c: P.faint,
@@ -636,9 +703,15 @@ class _BackupTabState extends State<BackupTab> {
                       alignment: Alignment.centerLeft,
                       child: tx(
                         _last!.ok
-                            ? 'Last restore: ${_when(_last!.atMs)}, applied.'
-                                  '${_last!.beforeDir == null ? '' : ' Your previous data is in ${_last!.beforeDir}.'}'
-                            : 'Last restore: ${_when(_last!.atMs)}, not applied. ${_last!.error ?? ''}',
+                            ? [
+                                tr('Last restore: {0}, applied.', [_when(_last!.atMs)]),
+                                if (_last!.beforeDir != null)
+                                  tr('Your previous data is in {0}.', [_last!.beforeDir]),
+                              ].join(' ')
+                            : tr('Last restore: {0}, not applied. {1}', [
+                                _when(_last!.atMs),
+                                trMessage(_last!.error ?? ''),
+                              ]),
                         12,
                         w: w500,
                         c: _last!.ok ? P.muted : warn,
@@ -656,14 +729,16 @@ class _BackupTabState extends State<BackupTab> {
                       children: [
                         Expanded(
                           child: tx(
-                            'Data replaced by earlier restores is kept: ${_size(_previousBytes)}.',
+                            tr('Data replaced by earlier restores is kept: {0}.', [
+                              _size(_previousBytes),
+                            ]),
                             13,
                             w: w600,
                             c: P.muted,
                             lines: null,
                           ),
                         ),
-                        Btn(label: 'Delete it', enabled: !busy, onTap: _deletePrevious),
+                        Btn(label: tr('Delete it'), enabled: !busy, onTap: _deletePrevious),
                       ],
                     ),
                   ),
@@ -673,19 +748,24 @@ class _BackupTabState extends State<BackupTab> {
           ),
           const SizedBox(height: 28),
           _section(
-            'Moved or missing files',
+            tr('Moved or missing files'),
             Column(
               children: [
                 _settingRow(
                   missing == null
-                      ? (_checking ? 'Checking…' : 'Not checked yet')
+                      ? (_checking ? tr('Checking…') : tr('Not checked yet'))
                       : missing.isEmpty
-                      ? 'Every file Danon remembers is where it was'
-                      : '${_plural(missing.length, 'track')} can no longer be found',
-                  Btn(label: 'Check again', enabled: !busy && !_checking, onTap: _checkMissing),
-                  hint:
-                      'After moving your music to another drive or computer, point Danon at its new place: '
-                      'files are recognised by name and size, and their analyses, likes and places in playlists follow them.',
+                      ? tr('Every file Danon remembers is where it was')
+                      : trN(
+                          missing.length,
+                          '{0} track can no longer be found',
+                          '{0} tracks can no longer be found',
+                        ),
+                  Btn(label: tr('Check again'), enabled: !busy && !_checking, onTap: _checkMissing),
+                  hint: tr(
+                    'After moving your music to another drive or computer, point Danon at its new place: '
+                    'files are recognised by name and size, and their analyses, likes and places in playlists follow them.',
+                  ),
                 ),
                 if (_missingFolders.isNotEmpty) ...[
                   Container(height: 1, color: P.line),
@@ -694,8 +774,11 @@ class _BackupTabState extends State<BackupTab> {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: tx(
-                        'Music folders not found: ${_missingFolders.join(', ')}. '
-                        'Remove them from your music folders (Settings → General → Local music) once you have relinked.',
+                        tr(
+                          'Music folders not found: {0}. '
+                          'Remove them from your music folders (Settings → Plugins → Local music) once you have relinked.',
+                          [_missingFolders.join(', ')],
+                        ),
                         12,
                         w: w500,
                         c: warn,
@@ -711,14 +794,14 @@ class _BackupTabState extends State<BackupTab> {
                   child: Row(
                     children: [
                       Btn(
-                        label: 'Find them in a folder…',
+                        label: tr('Find them in a folder…'),
                         icon: 'folder',
                         enabled: !busy && missing != null && missing.isNotEmpty,
                         onTap: _relink,
                       ),
                       const SizedBox(width: 10),
                       Btn(
-                        label: 'Forget them',
+                        label: tr('Forget them'),
                         enabled: !busy && missing != null && missing.isNotEmpty,
                         onTap: _forget,
                       ),
@@ -748,12 +831,12 @@ class _BackupTabState extends State<BackupTab> {
               children: [
                 Expanded(
                   child: tx(
-                    s == null || s.phase.isEmpty ? _jobTitle : s.phase,
+                    s == null || s.phase.isEmpty ? _jobTitle : tr(s.phase),
                     14,
                     w: w700,
                   ),
                 ),
-                Btn(label: 'Cancel', size: BtnSize.s, onTap: job.cancel),
+                Btn(label: tr('Cancel'), size: BtnSize.s, onTap: job.cancel),
               ],
             ),
             const SizedBox(height: 10),
@@ -771,7 +854,9 @@ class _BackupTabState extends State<BackupTab> {
             if (s != null && s.item.isNotEmpty) ...[
               const SizedBox(height: 8),
               tx(
-                s.total > 0 ? '${_size(s.done)} of ${_size(s.total)} · ${s.item}' : s.item,
+                s.total > 0
+                    ? tr('{0} of {1} · {2}', [_size(s.done), _size(s.total), s.item])
+                    : s.item,
                 12,
                 w: w500,
                 c: P.faint,
