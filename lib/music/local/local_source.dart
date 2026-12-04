@@ -15,6 +15,7 @@ import 'package:audio_metadata_reader/audio_metadata_reader.dart' as tags;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../../l10n/danon.dart';
 import '../../l10n/l10n.dart';
 import '../../local_lists/store.dart';
 import '../../sort_order.dart';
@@ -468,7 +469,7 @@ class LocalSource extends Source {
     try {
       return change(l);
     } on ListsException catch (e) {
-      throw SourceError(SourceErrorKind.failed, e.message);
+      throw SourceError(SourceErrorKind.failed, trMessage(e.message));
     }
   }
 
@@ -522,7 +523,7 @@ class LocalSource extends Source {
     );
   }
 
-  static const _likedName = 'Liked Songs';
+  static String get _likedName => tr('Liked Songs');
 
   @override
   Future<TrackPage> liked({int offset = 0}) async =>
@@ -556,7 +557,7 @@ class LocalSource extends Source {
     }
     final p = l.playlist(id);
     if (p == null) {
-      throw const SourceError(SourceErrorKind.failed, 'This playlist no longer exists.');
+      throw SourceError(SourceErrorKind.failed, tr('This playlist no longer exists.'));
     }
     return _playlistOf(p.id, p.name, p.tracks, withTracks: true);
   }
