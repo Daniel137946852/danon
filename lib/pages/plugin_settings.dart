@@ -365,12 +365,15 @@ class _PluginSettingsState extends State<_PluginSettings> {
                   PermRow(
                     icon: 'download',
                     title: l.pluginAutoUpdate,
-                    detail: _updatable
-                        ? l.pluginAutoUpdateDetail
-                        : l.pluginAutoUpdateUnsupported,
+                    // FORK CHANGE: see AppState._autoUpdatePlugins.
+                    detail: !_updatable
+                        ? l.pluginAutoUpdateUnsupported
+                        : _programs
+                        ? 'Not while this plugin may run local programs: its new versions wait for your confirmation.'
+                        : l.pluginAutoUpdateDetail,
                     trailing: Toggle(
-                      value: _updatable && _autoUpdate,
-                      onChanged: _updatable
+                      value: _updatable && !_programs && _autoUpdate,
+                      onChanged: _updatable && !_programs
                           ? (v) => setState(() => _autoUpdate = v)
                           : null,
                     ),
