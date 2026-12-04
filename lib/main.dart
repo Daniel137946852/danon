@@ -24,6 +24,7 @@ import 'shell.dart';
 import 'shortcuts.dart';
 import 'state.dart';
 import 'track_notification.dart';
+import 'ui/graphics_tidy.dart';
 import 'update/handover.dart';
 import 'update/service.dart';
 import 'updater.dart';
@@ -77,6 +78,12 @@ Future<void> main([List<String> args = const []]) async {
         .where((a) => a.startsWith('assets/covers/') && a.endsWith('.jpg'))
         .map((a) => a.substring('assets/covers/'.length, a.length - 4)),
   );
+  // FORK CHANGE: graphics memory held by past animations goes back once the window is
+  // still (Windows). TRIAL BUILD ONLY: the number of frames can be set to compare.
+  if (Platform.isWindows) {
+    final trial = int.tryParse(Platform.environment['DANON_TRIAL_FLUSH'] ?? '');
+    GraphicsTidy(frames: trial ?? 8).install();
+  }
   runApp(const YesPlayMusic());
   // FORK CHANGE: finishes a one-click update.
   SelfUpdate.instance.finishStartup(afterUpdate);
