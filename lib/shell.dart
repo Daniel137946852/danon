@@ -1624,11 +1624,16 @@ class _VolumeSegState extends State<VolumeSeg> {
     context.appRead.setVolume(1 - dy / h);
   }
 
+  // FORK CHANGE: the only widget rebuilt when the volume changes.
   @override
-  Widget build(BuildContext context) {
-    final app = context.app;
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: context.app.heard,
+    builder: _build,
+  );
+
+  Widget _build(BuildContext context, double vol, _) {
+    final app = context.appRead;
     final open = _hover || _drag;
-    final vol = app.effectiveVolume;
     final w = widget.width;
     final base = widget.base;
     return SizedBox(

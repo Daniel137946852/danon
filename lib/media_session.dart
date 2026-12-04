@@ -54,6 +54,7 @@ class MediaSession {
     if (!_supported) return;
     _channel.setMethodCallHandler(_onCommand);
     app.addListener(_sync);
+    if (_isLinux) app.heard.addListener(_sync); // FORK CHANGE: see [AppState.heard]
     // Seeking and skipping don't always notify, so check progress every second
     _drift = Timer.periodic(const Duration(seconds: 1), (_) => _sync());
     _sync();
@@ -63,6 +64,7 @@ class MediaSession {
     if (!_supported) return;
     _drift?.cancel();
     app.removeListener(_sync);
+    app.heard.removeListener(_sync);
     _channel.setMethodCallHandler(null);
     if (_clearsWhenEmpty) {
       _resetSent();

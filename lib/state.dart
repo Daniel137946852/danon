@@ -2719,6 +2719,10 @@ class AppState extends ChangeNotifier {
     1.0,
   );
   bool muted = _prefs()['muted'] == true;
+
+  /// FORK CHANGE: [effectiveVolume] for the widgets that show it, separate like [pos]: the wheel
+  /// and the bar change it dozens of times a second, and upstream rebuilt every page each time.
+  late final ValueNotifier<double> heard = ValueNotifier(effectiveVolume);
   Timer? _volumeSave;
 
   /// Changes constantly while dragging the volume bar; written to disk half a second after it stops.
@@ -4708,7 +4712,7 @@ class AppState extends ChangeNotifier {
     muted = volume == 0;
     _engine?.setVolume(effectiveVolume);
     _saveVolumeSoon();
-    notifyListeners();
+    heard.value = effectiveVolume;
   }
 
   /// Changes volume by [d] (0–1); unmutes first if muted.
@@ -4724,7 +4728,7 @@ class AppState extends ChangeNotifier {
     muted = !muted;
     _engine?.setVolume(effectiveVolume);
     _saveVolumeSoon();
-    notifyListeners();
+    heard.value = effectiveVolume;
   }
 
   // ───── Lyrics ─────
@@ -5333,6 +5337,7 @@ class AppState extends ChangeNotifier {
     cache.dispose();
     sources.closeAll();
     pos.dispose();
+    heard.dispose();
     _playerSave?.cancel();
     super.dispose();
   }
