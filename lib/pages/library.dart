@@ -2661,11 +2661,7 @@ Widget _art(String cover, double icon) {
           ? (box.maxHeight * dpr).ceil()
           : null;
       return Image(
-        image: ResizeImage.resizeIfNeeded(
-          w,
-          w == null ? h : null,
-          coverImage(cover),
-        ),
+        image: coverImageAt(cover, w, w == null ? h : null),
         width: box.maxWidth.isFinite ? box.maxWidth : null,
         height: box.maxHeight.isFinite ? box.maxHeight : null,
         fit: BoxFit.cover,
