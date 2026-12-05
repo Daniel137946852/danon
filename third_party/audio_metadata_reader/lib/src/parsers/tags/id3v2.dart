@@ -234,6 +234,12 @@ class ID3v2Parser extends TagParser<Mp3Metadata> {
         break;
       }
 
+      // FORK CHANGE (Danon): a frame said to be longer than what is left of the file is
+      // damaged: keep what was read before it instead of giving up on the whole file.
+      if (frame.size > buffer.remainingBytes) {
+        break;
+      }
+
       // 10 -> frame header
       offset = offset + 10 + frame.size;
       processFrame(frame.id, frame.size);
