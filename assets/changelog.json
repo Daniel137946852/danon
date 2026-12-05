@@ -2,8 +2,18 @@
   {
     "version": "3.2.3",
     "date": "2026-12-05",
-    "summary": "A rare crash at start on some graphics cards is fixed, and damaged music files no longer slow down or hide the others.",
-    "fr": { "summary": "Un plantage rare au démarrage sur certaines cartes graphiques est corrigé, et les fichiers de musique abîmés ne ralentissent ni ne cachent plus les autres." },
+    "summary": "A rare crash at start on some graphics cards is fixed, damaged music files no longer slow down or hide the others, and a long queue no longer wears the disk.",
+    "fr": { "summary": "Un plantage rare au démarrage sur certaines cartes graphiques est corrigé, les fichiers de musique abîmés ne ralentissent ni ne cachent plus les autres, et une longue file d'attente n'use plus le disque." },
+    "changed": [
+      {
+        "title": "A long queue no longer wears the disk",
+        "text": "While a song played, Danon wrote its whole queue to the disk every two seconds just to remember the place in it: 3 MB each time with 5,000 songs queued, about 11 GB an hour. Only the place is written now, and the queue when it changes. Danon still starts again where you were.",
+        "fr": {
+          "title": "Une longue file d'attente n'use plus le disque",
+          "text": "Pendant la lecture, Danon réécrivait toute sa file d'attente sur le disque toutes les deux secondes, rien que pour retenir où il en était : 3 Mo à chaque fois avec 5 000 titres, environ 11 Go par heure. Seule la position est écrite maintenant, et la file quand elle change. Danon reprend toujours là où vous en étiez."
+        }
+      }
+    ],
     "fixed": [
       {
         "title": "A rare crash at start, for good",
