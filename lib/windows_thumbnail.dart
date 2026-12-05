@@ -208,9 +208,10 @@ _Object _usualColours(_Work w, _Object factory, _Object frame, _Object picture, 
 }
 
 /// A JPEG of the picture in [encoded], resized so that its shorter side is [side]. Null when
-/// Windows cannot read it, or when it is not at least half as big again. With [profile], the
-/// colour profile in it is applied. Transparency is lost. Blocking.
-Uint8List? windowsSmallJpeg(Uint8List encoded, int side, {bool profile = false}) =>
+/// Windows cannot read it, or when it is not at least half as big again; with [always], a small
+/// one keeps its size instead. With [profile], the colour profile in it is applied. Transparency
+/// is lost. Blocking.
+Uint8List? windowsSmallJpeg(Uint8List encoded, int side, {bool profile = false, bool always = false}) =>
     _withPicture(encoded, (w, factory, frame, memoryStream) {
       // IWICBitmapSource::GetSize
       final size = w.arena<Uint32>(2);
@@ -220,8 +221,9 @@ Uint8List? windowsSmallJpeg(Uint8List encoded, int side, {bool profile = false})
       );
       final width = size[0], height = size[1];
       final shorter = width < height ? width : height;
-      if (shorter * 2 < side * 3) throw const _Refused();
-      final newWidth = (width * side / shorter).round(), newHeight = (height * side / shorter).round();
+      if (!always && shorter * 2 < side * 3) throw const _Refused();
+      final scale = shorter <= side ? 1.0 : side / shorter;
+      final newWidth = (width * scale).round(), newHeight = (height * scale).round();
       const fant = 3; // averages every pixel it leaves out
       // GUID_WICPixelFormat24bppBGR, what the JPEG encoder takes.
       final format = _guid(w.arena, 0x6fddc324, 0x4e03, 0x4bfe, [0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0c]);

@@ -112,6 +112,19 @@ int makeCopies(List<String> paths, {Duration pause = const Duration(milliseconds
   return made;
 }
 
+/// A JPEG of [picture], its shorter side at most [side], made in the background for what Windows
+/// shows itself (media controls, notifications). Null when Windows cannot read it. The engine's
+/// own way reads the picture back from the graphics card, which now and then crashed the
+/// program at start and on track changes (`rx::PackPixels`), and costs more.
+Future<Uint8List?> smallPictureInBackground(Uint8List picture, int side) =>
+    Isolate.run(() => _smallPicture(picture, side));
+
+Uint8List? _smallPicture(Uint8List picture, int side) =>
+    (coloursOf(picture) == Colours.profile
+        ? windowsSmallJpeg(picture, side, profile: true, always: true)
+        : null) ??
+    windowsSmallJpeg(picture, side, always: true);
+
 enum Colours {
   /// The usual ones (sRGB).
   usual,

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import 'cache/image_cache.dart';
+import 'cover_copies.dart';
 
 const _maxOriginalBytes = 1024 * 1024;
 const _maxArtworkEdge = 512;
@@ -15,6 +16,8 @@ Future<Uint8List> loadPlaybackArtwork(
   String cover, {
   @visibleForTesting int maxOriginalBytes = _maxOriginalBytes,
 }) async {
+  // FORK CHANGE: a big cover comes from its small copy when there is one.
+  cover = CoverCopies.instance.pick(cover, _maxArtworkEdge);
   final uri = Uri.tryParse(cover);
   final Uint8List bytes;
   if (uri?.scheme == 'http' || uri?.scheme == 'https') {
@@ -25,6 +28,11 @@ Future<Uint8List> loadPlaybackArtwork(
   }
   if (_isJpegOrPng(bytes) && bytes.length <= maxOriginalBytes) {
     return bytes;
+  }
+  // FORK CHANGE: not from the graphics card, see [smallPictureInBackground].
+  if (Platform.isWindows) {
+    final small = await smallPictureInBackground(bytes, _maxArtworkEdge);
+    if (small != null) return small;
   }
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   try {
