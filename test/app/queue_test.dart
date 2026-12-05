@@ -263,6 +263,62 @@ void main() {
     },
   );
 
+  // FORK CHANGE (Danon): while a song plays only its place is written, in a small file of its own.
+  test('the place alone is saved while the queue stays the same', () async {
+    final prevFactory = AppState.engineFactory;
+    final eng = _FakeEngine();
+    AppState.engineFactory = () => eng;
+    addTearDown(() => AppState.engineFactory = prevFactory);
+    app.sources.add(_FakeLocal());
+    Track localTrack(String id) => Track.of(
+      m.Track(id: id, name: 'Song $id', source: 'local', duration: 180000),
+    );
+    app.playList([for (final id in ids.take(4)) localTrack(id)], start: 1);
+    await app.flushPlayerState();
+    final saved = File('${AppState.supportDir()}/player.json');
+    final queueText = saved.readAsStringSync();
+    final id = (jsonDecode(queueText) as Map)['id'];
+    expect(id, isA<String>());
+
+    app.position = 40.6;
+    await Future<void>.delayed(const Duration(milliseconds: 2600));
+    expect(saved.readAsStringSync(), queueText);
+    final spot = jsonDecode(
+      File('${AppState.supportDir()}/player-position.json').readAsStringSync(),
+    ) as Map;
+    expect(spot['of'], id);
+    expect(spot['index'], 1);
+    expect(spot['position'], 40);
+  });
+
+  test('a place saved on its own is only taken for its own queue', () {
+    final saved = File('${AppState.supportDir()}/player.json');
+    final spot = File('${AppState.supportDir()}/player-position.json');
+    saved.parent.createSync(recursive: true);
+    for (final (of, at, index, position) in [
+      ('q1', 2000, 2, 33.0), // newer, same queue: taken
+      ('q0', 2000, 0, 5.0), // another queue: ignored
+      ('q1', 500, 0, 5.0), // older than player.json: ignored
+    ]) {
+      app.dispose();
+      saved.writeAsStringSync(
+        jsonEncode({
+          'tracks': [for (final i in ['a', 'b', 'c']) _t(i).ref!.toJson()],
+          'index': 0,
+          'position': 5,
+          'id': 'q1',
+          'saved': 1000,
+        }),
+      );
+      spot.writeAsStringSync(
+        jsonEncode({'of': of, 'index': 2, 'position': 33, 'saved': at}),
+      );
+      app = AppState();
+      expect((app.index, app.position), (index, position), reason: '$of $at');
+    }
+    spot.deleteSync();
+  });
+
   test('player.json restores legacy bool and string repeat values', () {
     final saved = File('${AppState.supportDir()}/player.json');
     saved.parent.createSync(recursive: true);
