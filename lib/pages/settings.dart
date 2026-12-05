@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 
-import '../analytics.dart';
 import '../backup/ui/backup_tab.dart';
 import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
@@ -1146,13 +1145,12 @@ class _About extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = Updater.instance;
-    final a = Analytics.instance;
     final l = context.l10n;
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: squircle(24, color: P.surface),
       child: ListenableBuilder(
-        listenable: Listenable.merge([u, a]),
+        listenable: u,
         builder: (context, _) => Column(
           children: [
             _line(
@@ -1179,13 +1177,8 @@ class _About extends StatelessWidget {
               l.aboutAutoCheck,
               Toggle(value: u.autoCheck, onChanged: u.setAutoCheck),
             ),
-            _gap,
-            _rule(),
-            _gap,
-            _line(
-              l.aboutAnalytics,
-              Toggle(value: a.enabled, onChanged: a.setEnabled),
-            ),
+            // FORK CHANGE (Danon): no "Send anonymous usage statistics" switch. Danon sends
+            // nothing (analytics.dart has no ID), so the switch did nothing while saying it did.
             _gap,
             _rule(),
             _gap,
