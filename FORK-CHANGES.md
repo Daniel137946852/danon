@@ -464,6 +464,17 @@ failed, the scan skipped it as unreadable, and its songs were missing without a 
 they are listed, read, analysed (mpv opens them) and played. Where Windows does not allow long
 paths nothing changes. Checked on a copy of the 3.2.3 build with paths of 500 characters.
 
+## Fixed: no lyrics for the song left paused (since 3.2.6)
+
+`lib/state.dart` (`hydrateLocalLibrary`, `_loadRestoredLyrics`): at start, upstream loaded the
+lyrics of the song restored from last time only when Play was pressed, or when the first scan
+found a change in the library. After an ordinary start (library unchanged) Now Playing showed an
+empty lyrics area and the bar no line until Play; after a start where something had changed they
+were there: it looked random. The lyrics are now loaded as soon as the library index is read, as
+upstream already did after a change. With online lyrics on, a song without lyrics of its own and
+not looked up yet can be looked up at start (only that one song, as when it is played). Test in
+`test/app/restored_lyrics_test.dart`.
+
 ## Changed: searches of local songs
 
 `lib/plain_text.dart` (new), `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: accents and
