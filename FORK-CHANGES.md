@@ -418,12 +418,14 @@ ID3 tag.
 ## Fixed: damaged files that took gigabytes, or a whole folder (since 3.2.3)
 
 - `third_party/audio_metadata_reader/` (new, see its `DANON.md`): a copy of the tag library
-  1.8.1, used through `dependency_overrides` in `pubspec.yaml`, with one change in
-  `Buffer.read`. It allocated every size read from a file before reading: in a test with 600
-  damaged copies of a few music files, one damaged MP3 in thirty made it take 300 MB to 3.4 GB
-  and up to five seconds. A size larger than what is left in the file is now refused; the file
-  then goes to `file_tags.dart`, as any file the library fails on. On the author's 47 files the
-  library reads exactly the same as before. Check in `test/local_tags/file_tags_checks.dart`.
+  1.8.1, used through `dependency_overrides` in `pubspec.yaml`, with two small changes. It
+  allocated every size read from a file before reading: in a test with 600 damaged copies of a
+  few music files, one damaged MP3 in thirty made it take 300 MB to 3.4 GB and up to five
+  seconds (1.8 GB and a frozen window for 0.75 s in Danon 3.2.2 with six such files). A size
+  larger than what is left in the file is now refused, and an ID3v2 tag stops at such a frame,
+  keeping the frames before it. On the author's 47 files the library reads exactly the same as
+  before; on 1,400 damaged ones it takes at most 2 MB. Check in
+  `test/local_tags/file_tags_checks.dart`.
 - `lib/music/local/local_source.dart` `_folderWorker`: every folder is read in one background
   isolate, and one uncaught error in it lost the whole folder (its songs not updated, none at
   the first scan). A file that makes a reader fail now keeps its name and is read again next
