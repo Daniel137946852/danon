@@ -493,6 +493,19 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     unawaited(CoverColors.instance.preload(out.map((a) => a.cover)));
+    _loadRestoredLyrics(src);
+  }
+
+  /// FORK CHANGE (Danon): the song restored from last time (paused) gets its lyrics as soon as
+  /// the library is there. Upstream loaded them only on Play, or when the first scan found a
+  /// change; so after an ordinary start Now Playing showed no lyrics, and the bar no line,
+  /// until Play was pressed.
+  void _loadRestoredLyrics(LocalSource src) {
+    if (!hasQueue) return;
+    final t = track;
+    final ref = t.ref;
+    if (ref == null || ref.source != src.id || _lyricsKey == t.key) return;
+    unawaited(_loadLyrics(t));
   }
 
   /// Adds a music folder and runs an incremental scan. Not added if it's already in the list (or inside an existing folder).
