@@ -9,6 +9,7 @@ import 'dart:io';
 
 import '../../test/quality/demo_signals.dart';
 import '../../test/quality/golden_checks.dart';
+import '../../test/quality/header_checks.dart';
 import '../../test/quality/store_checks.dart';
 import '../../test/quality/wav_file_checks.dart';
 
@@ -42,6 +43,9 @@ Future<void> main(List<String> args) async {
 
   sw = Stopwatch()..start();
   report('WAV read in blocks', checkWavBlocks(), sw);
+
+  sw = Stopwatch()..start();
+  report('AIFF and APE headers', await checkNewHeaders(), sw);
 
   sw = Stopwatch()..start();
   final synth = synthMusic(1 << 19, 44100, 4242);

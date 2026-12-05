@@ -6,10 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'demo_signals.dart';
 import 'golden_checks.dart';
+import 'header_checks.dart';
 import 'wav_file_checks.dart';
 
 void main() {
   final golden = loadGolden();
+
+  test('AIFF, AIFC and APE headers are read', () async {
+    expect(await checkNewHeaders(), isEmpty);
+  });
 
   test('a WAV read block by block gives the same measures as one held in memory', () {
     expect(checkWavBlocks(), isEmpty);

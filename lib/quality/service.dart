@@ -170,9 +170,16 @@ class QualityService extends ChangeNotifier {
     if (r.size != e.size || r.modifiedMs != e.modified.millisecondsSinceEpoch) {
       return false;
     }
-    if (r.status == QualityStatus.error) return !retryFailed;
+    if (r.status == QualityStatus.error) {
+      // FORK CHANGE: AIFF and APE files were refused before their headers could be read. They
+      // are tried again once: a new failure has another message.
+      if (r.error == 'Unrecognized format' && _newlyKnown.hasMatch(r.path)) return false;
+      return !retryFailed;
+    }
     return r.analysis?.version == qualityAnalysisVersion;
   }
+
+  static final _newlyKnown = RegExp(r'\.(aif|aiff|aifc|ape)$', caseSensitive: false);
 
   void _enqueueMissing({bool retryFailed = false}) {
     for (final e in _entries.values) {

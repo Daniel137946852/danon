@@ -1,5 +1,21 @@
 [
   {
+    "version": "3.2.4",
+    "date": "2026-12-05",
+    "summary": "AIFF and APE files get their quality analysis too.",
+    "fr": { "summary": "Les fichiers AIFF et APE ont maintenant leur analyse de qualité, eux aussi." },
+    "new": [
+      {
+        "title": "AIFF and APE are analysed",
+        "text": "The audio quality analysis now reads AIFF files (Apple's uncompressed format) and APE files (Monkey's Audio): they get their verdict and spectrogram like the others. Those refused before are analysed again by themselves.",
+        "fr": {
+          "title": "Les AIFF et APE sont analysés",
+          "text": "L'analyse de qualité lit maintenant les fichiers AIFF (le format non compressé d'Apple) et APE (Monkey's Audio) : ils ont leur verdict et leur spectrogramme comme les autres. Ceux qui avaient été refusés sont réanalysés tout seuls."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.3",
     "date": "2026-12-05",
     "summary": "A rare crash at start on some graphics cards is fixed, damaged music files no longer slow down or hide the others, and a long queue no longer wears the disk.",

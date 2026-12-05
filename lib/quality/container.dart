@@ -6,6 +6,7 @@
 // engine.js (`parseTrack` and the format parsers).
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'verdict.dart';
@@ -110,11 +111,17 @@ Future<TrackInfo> probeAudioSource(ByteSource rd, {String name = ''}) async {
     kind = 'ogg';
   } else if (h.length >= 8 && _latin1(h, 4, 8) == 'ftyp') {
     kind = 'mp4';
+  } else if (s4 == 'FORM' && h.length >= 12 && const ['AIFF', 'AIFC'].contains(_latin1(h, 8, 12))) {
+    kind = 'aiff'; // FORK CHANGE: AIFF and APE are analysed too.
+  } else if (s4 == 'MAC ') {
+    kind = 'ape';
   } else if (s4.startsWith('ID3')) {
     final total = await _id3Total(rd);
     final n = await rd.read(total, 4);
     if (_latin1(n, 0, 4) == 'fLaC') {
       kind = 'flac';
+    } else if (_latin1(n, 0, 4) == 'MAC ') {
+      kind = 'ape';
     } else if (n.length >= 2 && n[0] == 0xff && (n[1] & 0xf6) == 0xf0) {
       kind = 'adts';
     } else {
@@ -135,6 +142,10 @@ Future<TrackInfo> probeAudioSource(ByteSource rd, {String name = ''}) async {
       'mp4': 'mp4',
       'mp3': 'mp3',
       'aac': 'adts',
+      'aif': 'aiff',
+      'aiff': 'aiff',
+      'aifc': 'aiff',
+      'ape': 'ape',
     }[ext];
   }
   if (kind == null) throw const UnrecognizedFormat('Unrecognized format');
@@ -145,6 +156,8 @@ Future<TrackInfo> probeAudioSource(ByteSource rd, {String name = ''}) async {
       'ogg' => await _parseOgg(rd),
       'mp4' => await _parseMp4(rd),
       'adts' => await _parseAdts(rd),
+      'aiff' => await _parseAiff(rd),
+      'ape' => await _parseApe(rd),
       _ => await _parseMp3(rd),
     };
     return info;
@@ -455,6 +468,123 @@ Future<TrackInfo> _parseWav(ByteSource rd) async {
     isFloat: tag == 3,
     duration: dataSize / frameBytes / sampleRate,
     bitrateKbps: sampleRate * frameBytes * 8 / 1000,
+    size: rd.size,
+  );
+}
+
+// ───────── AIFF / AIFC ─────────
+// FORK CHANGE (Danon): Apple's uncompressed format. AIFC files compressed with loss (μ-law,
+// A-law, ADPCM) are refused rather than judged with the rules of MP3.
+
+/// The 80-bit IEEE 754 extended number of AIFF's COMM chunk (the sample rate).
+double _extended80(Uint8List b, int o) {
+  final exponent = ((b[o] & 0x7f) << 8) | b[o + 1];
+  var mantissa = 0.0;
+  for (var i = 0; i < 8; i++) {
+    mantissa = mantissa * 256 + b[o + 2 + i];
+  }
+  if (exponent == 0 && mantissa == 0) return 0;
+  final v = mantissa * math.pow(2, exponent - 16383 - 63);
+  return (b[o] & 0x80) != 0 ? -v : v;
+}
+
+Future<TrackInfo> _parseAiff(ByteSource rd) async {
+  final h = await rd.read(0, 12);
+  final form = _latin1(h, 8, 12);
+  if (_latin1(h, 0, 4) != 'FORM' || (form != 'AIFF' && form != 'AIFC')) {
+    throw const UnrecognizedFormat('AIFF signature missing');
+  }
+  var off = 12;
+  var channels = 0, bitDepth = 0, sampleRate = 0, frames = 0;
+  var compression = 'NONE';
+  while (off + 8 <= rd.size) {
+    final ch = await rd.read(off, 8);
+    if (ch.length < 8) break;
+    final sz = _be32(ch, 4) & 0xFFFFFFFF;
+    if (_latin1(ch, 0, 4) == 'COMM') {
+      final d = await rd.read(off + 8, sz < 64 ? sz : 64);
+      if (d.length >= 18) {
+        channels = _be16(d, 0);
+        frames = _be32(d, 2) & 0xFFFFFFFF;
+        bitDepth = _be16(d, 6);
+        sampleRate = _extended80(d, 8).round();
+        if (form == 'AIFC' && d.length >= 22) compression = _latin1(d, 18, 22);
+      }
+    }
+    off += 8 + sz + (sz & 1);
+  }
+  if (channels < 1 || sampleRate < 1 || bitDepth < 1) {
+    throw const UnrecognizedFormat('AIFF COMM block missing');
+  }
+  final c = compression.toLowerCase();
+  final isFloat = c == 'fl32' || c == 'fl64';
+  if (!isFloat && !const ['none', 'sowt', 'twos', 'in24', 'in32', 'raw '].contains(c)) {
+    throw UnrecognizedFormat('Compressed AIFF ($compression)');
+  }
+  final depth = c == 'fl64' ? 64 : (isFloat ? 32 : bitDepth);
+  return TrackInfo(
+    container: 'AIFF',
+    codec: isFloat ? 'PCM float' : 'PCM',
+    lossless: true,
+    sampleRate: sampleRate,
+    channels: channels,
+    bitDepth: depth,
+    isFloat: isFloat,
+    duration: frames / sampleRate,
+    bitrateKbps: sampleRate * channels * depth / 1000,
+    size: rd.size,
+  );
+}
+
+// ───────── APE (Monkey's Audio) ─────────
+// FORK CHANGE (Danon): lossless, read from its descriptor and header (3.98 and later) or from
+// the older single header.
+
+Future<TrackInfo> _parseApe(ByteSource rd) async {
+  final start = await _id3Total(rd);
+  final d = await rd.read(start, 32);
+  if (d.length < 32 || _latin1(d, 0, 4) != 'MAC ') {
+    throw const UnrecognizedFormat('APE signature missing');
+  }
+  final version = _le16(d, 4);
+  int channels, sampleRate, bitDepth, totalFrames, finalBlocks, blocksPerFrame;
+  if (version >= 3980) {
+    final header = await rd.read(start + (_le32(d, 8) & 0xFFFFFFFF), 24);
+    if (header.length < 24) throw const UnrecognizedFormat('APE header damaged');
+    blocksPerFrame = _le32(header, 4) & 0xFFFFFFFF;
+    finalBlocks = _le32(header, 8) & 0xFFFFFFFF;
+    totalFrames = _le32(header, 12) & 0xFFFFFFFF;
+    bitDepth = _le16(header, 16);
+    channels = _le16(header, 18);
+    sampleRate = _le32(header, 20) & 0xFFFFFFFF;
+  } else {
+    final level = _le16(d, 6);
+    final flags = _le16(d, 8);
+    channels = _le16(d, 10);
+    sampleRate = _le32(d, 12) & 0xFFFFFFFF;
+    totalFrames = _le32(d, 24) & 0xFFFFFFFF;
+    finalBlocks = _le32(d, 28) & 0xFFFFFFFF;
+    blocksPerFrame = version >= 3950
+        ? 73728 * 4
+        : (version >= 3900 || (version >= 3800 && level == 4000))
+        ? 73728
+        : 9216;
+    bitDepth = (flags & 1) != 0 ? 8 : ((flags & 8) != 0 ? 24 : 16);
+  }
+  if (channels < 1 || sampleRate < 1 || bitDepth < 8) {
+    throw const UnrecognizedFormat('APE header damaged');
+  }
+  final samples = totalFrames > 0 ? (totalFrames - 1) * blocksPerFrame + finalBlocks : 0;
+  final duration = samples > 0 ? samples / sampleRate : null;
+  return TrackInfo(
+    container: 'APE',
+    codec: "Monkey's Audio",
+    lossless: true,
+    sampleRate: sampleRate,
+    channels: channels,
+    bitDepth: bitDepth,
+    duration: duration,
+    bitrateKbps: duration != null ? (rd.size - start) * 8 / duration / 1000 : null,
     size: rd.size,
   );
 }

@@ -136,6 +136,14 @@ unmistakable (a 20 dB drop, 30 dB between both sides, under 19.3 kHz) and the ve
 "Suspect lossless", never "Fake". Measures carry a version number: tracks measured by an
 older one are analysed again.
 
+Since 3.2.4, `container.dart` also reads AIFF/AIFC (COMM chunk, 80-bit sample rate; AIFC with
+lossy compression is refused rather than judged like an MP3) and APE (descriptor and header
+of 3.98 and later, or the older single header, also behind an ID3v2 tag), which Sillon did
+not. `service.dart` analyses once more the AIFF and APE files an earlier version refused as
+"Unrecognized format". Checked: AIFF and AIFC copies of real WAV files give the same verdict
+and measures as the WAV (`test/quality/header_checks.dart` for the headers). APE was only
+checked on headers built for the test: no real APE file was at hand.
+
 ## Added: likes and playlists for local files
 
 Upstream has the screens (hearts on songs and albums, "Add to playlist", playlist cards and
