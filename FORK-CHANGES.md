@@ -433,6 +433,14 @@ ID3 tag.
   was listed is left out: it was saved with a size of -1, which made the next start throw
   the whole index away and read everything again.
 
+## Fixed: songs under paths longer than 260 characters (Windows, since 3.2.3)
+
+`windows/runner/runner.exe.manifest`: `longPathAware`. Without it, Windows kept Danon to 260
+characters even where long paths are turned on (`LongPathsEnabled`): listing a deeper folder
+failed, the scan skipped it as unreadable, and its songs were missing without a word. With it
+they are listed, read, analysed (mpv opens them) and played. Where Windows does not allow long
+paths nothing changes. Checked on a copy of the 3.2.3 build with paths of 500 characters.
+
 ## Changed: searches of local songs
 
 `lib/plain_text.dart` (new), `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: accents and
