@@ -2784,6 +2784,8 @@ class AppState extends ChangeNotifier {
 
   /// Which song is currently loaded in the engine (Track.key).
   String? _loadedKey;
+  bool _skipUnavailableOnLoad = true;
+  int _unavailableLoadFailures = 0;
 
   /// Which song the engine has actually opened. After switching songs and before the new one opens, it's still the old song (or empty),
   /// so the old song's progress and "finished" must not be credited to the new one.
@@ -3636,6 +3638,10 @@ class AppState extends ChangeNotifier {
         gainDb: streamGainDb(s, rg),
       );
       if (_loadedKey == t.key) {
+        // The load settled: the direct-selection suppression was for this one
+        // load, so skipping is armed again for whatever plays next.
+        _skipUnavailableOnLoad = true;
+        _unavailableLoadFailures = 0;
         _engineKey = t.key;
         _engineStream = s;
         // The duration event can arrive before open finishes.
@@ -3659,7 +3665,24 @@ class AppState extends ChangeNotifier {
       }
     } on SourceError catch (e) {
       if (_loadedKey != t.key) return;
-      await _passOver(t, e.reason.isEmpty ? L.toastCannotPlayTrack(t.title) : e.reason);
+      // The direct-selection suppression covers one load only: it is consumed
+      // when that load settles, so natural playback after it skips again.
+      final skipLoad = _skipUnavailableOnLoad;
+      _skipUnavailableOnLoad = true;
+      final reason = e.reason.isEmpty
+          ? L.toastCannotPlayTrack(t.title)
+          : e.reason;
+      if (e.kind == SourceErrorKind.unavailable && skipLoad && playing) {
+        // FORK CHANGE: local files have their own way, see [_passOver]
+        if (ref.source == 'local') return _passOver(t, reason);
+        _loadedKey = null;
+        _skipUnavailable(reason);
+        return;
+      }
+      _loadedKey = null;
+      playing = false;
+      showToast(reason);
+      notifyListeners();
     } catch (e) {
       // Unexpected errors like the engine failing to open: drop this song too. Otherwise _loadedKey would stay on it,
       // and later pressing play would only play an empty engine, so this song could never play again; the error would also become uncaught.
@@ -3675,10 +3698,9 @@ class AppState extends ChangeNotifier {
   /// FORK CHANGE: local files mpv could not read, left out by [_passOver].
   final _damaged = <String>{};
 
-  /// FORK CHANGE: [t] cannot be played. Upstream stops the music; for a local file (gone or
-  /// damaged) it goes on with the nearest track that can be played, in the direction the person
-  /// was going. It still stops, with [message], when there is none: a whole drive may be
-  /// unplugged, and the place in the queue is kept.
+  /// FORK CHANGE: [t], a local file (gone or damaged), cannot be played: goes on with the nearest
+  /// track that can be, in the direction the person was going. Stops, with [message], when there
+  /// is none: a whole drive may be unplugged, and the place in the queue is kept.
   Future<void> _passOver(Track t, String message) async {
     final back = skippedBack;
     final giveUp = DateTime.now().add(const Duration(seconds: 5));
@@ -3793,8 +3815,38 @@ class AppState extends ChangeNotifier {
     _sync();
   }
 
+  /// The current song's stream failed with `unavailable` while the user meant
+  /// to listen: notify, then move on as "next" does. The skip goes through
+  /// [_next] so shuffle order, repeat and the station stall/top-up flow behave
+  /// exactly as if the user pressed next. Stops instead when the failure count
+  /// covers the whole queue: with repeat-all that's a full pass where nothing
+  /// played, and a single-track queue (or repeat-one on one song) would only
+  /// fail the same song again.
+  void _skipUnavailable(String reason) {
+    showToast(reason);
+    _unavailableLoadFailures++;
+    // At the end with repeat off a plain queue is done, but a station asks
+    // its source for the next batch instead, so that case goes through _next.
+    final atEnd =
+        index + 1 >= queue.length &&
+        repeatMode == LoopMode.off &&
+        station == null;
+    if (atEnd || _unavailableLoadFailures >= queue.length) {
+      playing = false;
+      notifyListeners();
+      return;
+    }
+    _next(play: true);
+  }
+
   /// Next track. With [play] false it only moves to it without playing (for the sleep timer).
-  void next({bool play = true}) => _next(play: play);
+  void next({bool play = true}) {
+    // User-initiated navigation re-arms skipping and forgives the failure chain;
+    // [_next] itself must not reset these or a skip chain would never terminate.
+    _skipUnavailableOnLoad = true;
+    _unavailableLoadFailures = 0;
+    _next(play: play);
+  }
 
   void _next({required bool play, bool completed = false}) {
     if (queue.isEmpty) return;
@@ -3834,6 +3886,8 @@ class AppState extends ChangeNotifier {
 
   void prev({bool play = true}) {
     if (queue.isEmpty) return;
+    _skipUnavailableOnLoad = true;
+    _unavailableLoadFailures = 0;
     // Pressing prev while paused in the app also starts playing right away;
     // MPRIS passes play=false because its Previous method preserves paused state.
     if (position > 3 || index == 0) {
@@ -3860,6 +3914,8 @@ class AppState extends ChangeNotifier {
   /// Plays a song: jumps to it if it's in the queue, otherwise inserts it after the current one.
   void playTrack(Track t) {
     checkLiked([t]);
+    _skipUnavailableOnLoad = false;
+    _unavailableLoadFailures = 0;
     final i = queue.indexWhere((q) => q.key == t.key);
     if (i >= 0) {
       index = i;
@@ -3904,6 +3960,8 @@ class AppState extends ChangeNotifier {
     bool? shuffled,
   }) {
     if (ts.isEmpty) return;
+    _skipUnavailableOnLoad = true;
+    _unavailableLoadFailures = 0;
     queueFrom = from;
     _queueName = name;
     queue = List.of(ts);
@@ -3930,6 +3988,8 @@ class AppState extends ChangeNotifier {
 
   void playQueueAt(int i) {
     if (queue.isEmpty) return;
+    _skipUnavailableOnLoad = false;
+    _unavailableLoadFailures = 0;
     final previous = index;
     index = i.clamp(0, queue.length - 1);
     position = 0;
@@ -3990,6 +4050,8 @@ class AppState extends ChangeNotifier {
     if (removingCurrent) {
       position = 0;
       _restartLoadedTrack();
+      _skipUnavailableOnLoad = true;
+      _unavailableLoadFailures = 0;
     }
     _playerStructureChanged();
     notifyListeners();
