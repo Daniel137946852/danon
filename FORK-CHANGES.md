@@ -304,20 +304,22 @@ violation, or the scan never ended (seen with 250 albums on an RTX 4070 laptop, 
   cover with two equally strong colours got the other one. Colours already cached are kept.
 - `tool/thumbnail_check.dart` (Windows).
 
-## Known: rare NVIDIA driver crash (Flutter 3.50.0 and 3.50.1, also upstream and 3.2.0)
+## Fixed: rare NVIDIA driver crash (built with Flutter 3.50.2 since 3.2.3)
 
-About one first start in two hundred ended in an access violation in `nvwgf2umx.dll`. A crash
-dump showed a picture being uploaded from Flutter's IO thread (`ImageDecoderImpeller`,
-`GL_Flush`) while the raster thread was creating render targets: the ANGLE race of
-flutter/flutter#196618 and #196846. The big-library crash above is the same race. It is fixed
-by flutter/flutter#196897 (Direct3D multithread protection), cherry-picked to Flutter's 3.50
-branch but not in a release yet (3.50.2 expected). Checked with that branch: published 3.2.0
-finished 3 of 12 first starts on a 5000-track library, the old cover colour code on the fixed
-engine 18 of 18; 200 first starts on a small library without a crash. Switching to the Skia
-renderer does not avoid it (1 crash in 120 starts).
+About one first start in two hundred ended in an access violation in `nvwgf2umx.dll` (Flutter
+3.50.0 and 3.50.1, also upstream and Danon up to 3.2.2). A crash dump showed a picture being
+uploaded from Flutter's IO thread (`ImageDecoderImpeller`, `GL_Flush`) while the raster thread
+was creating render targets: the ANGLE race of flutter/flutter#196618 and #196846. The
+big-library crash above is the same race. It is fixed by flutter/flutter#196897 (Direct3D
+multithread protection), released in Flutter 3.50.2, which `.github/workflows/build-windows.yml`
+now uses (upstream's own workflows still say 3.50.1). Checked before the release with Flutter's
+3.50 branch: published 3.2.0 finished 3 of 12 first starts on a 5000-track library, the old
+cover colour code on the fixed engine 18 of 18; 200 first starts on a small library without a
+crash. Switching to the Skia renderer does not avoid it (1 crash in 120 starts).
 
-When 3.50.2 is out: set `FLUTTER_VERSION` in `.github/workflows/build-windows.yml`, build,
-repeat the starts; the processor-side cover colours could then give way to upstream's again.
+The processor-side cover colours above stay: upstream's way reads pictures back from the
+graphics card (`toByteData`), and such a read-back caused another crash (`lib/playback_artwork.dart`,
+under "Lighter: big covers" above).
 
 ## Fixed: settings lost after a crash
 
