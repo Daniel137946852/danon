@@ -7,7 +7,11 @@ GNU General Public License v3.0 (see `LICENSE`). Upstream copyright notices are 
 This file lists what this fork changes, as the GPL-3.0 asks. Every change in the
 source is also marked with a `FORK CHANGE` comment.
 
-Based on upstream `v3.1.1` (commit `42cb6b8`).
+Based on upstream `v3.1.1` (commit `42cb6b8`), with these later fixes of upstream:
+`82693d1` (search rows), `d3e1f30` and `a31582a` (unavailable tracks are skipped; local files keep
+Danon's own way, `AppState._passOver`), `e6900ee` (library timeline), `d810092` (a single instance;
+its names are Danon's and depend on the data folder, and a copy started by the one-click update
+waits for the old one), `41f622c` (selection in search fields).
 
 ## Privacy
 
@@ -49,6 +53,11 @@ and loaded into the program for nothing.
 - `windows/runner/Runner.rc`: the publisher in the file properties is `Danon`; upstream's
   copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
+
+## Small fixes to upstream's texts
+
+- `lib/l10n/app_{en,es,fr,it,nl,pt}.arb`: "1 track" instead of "1 tracks" (tracks, songs, albums,
+  folders).
 
 ## Lighter: big covers, and the trackpad timer
 
