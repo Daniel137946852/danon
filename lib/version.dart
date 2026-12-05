@@ -1,7 +1,7 @@
 /// App version, same as version in pubspec.yaml (checked by test/version_test.dart).
 // FORK CHANGE: Danon's own numbering (3.2.0 is its first release, built on YesPlayMusic
 // 3.1.1); assets/changelog.json must have an entry for it (checked by the tests).
-const appVersion = '3.2.4';
+const appVersion = '3.2.5';
 
 /// Compares two x.y.z versions: positive if a is newer than b, 0 if equal, negative if older.
 /// Missing segments count as 0; suffixes like -beta are ignored.
