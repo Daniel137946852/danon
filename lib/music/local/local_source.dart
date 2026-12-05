@@ -795,8 +795,15 @@ Future<_Done?> _scanFolder(
 void _folderWorker((SendPort, String, String, Map<String, LocalEntry>) args) {
   final (out, folder, cacheDir, cached) = args;
   final root = Directory(folder);
-  // A missing folder (e.g. an unplugged drive or a default that doesn't exist) is just empty.
-  if (!root.existsSync()) return out.send(const _Done([], 0));
+  // A missing folder (e.g. a default that doesn't exist) is just empty.
+  if (!root.existsSync()) {
+    // FORK CHANGE: but a whole drive that is gone was unplugged: its folder can't be read, and
+    // its songs are kept. Upstream forgot them, then read all their tags again.
+    if (!Directory(p.rootPrefix(folder)).existsSync()) {
+      throw FileSystemException('The drive is not there', folder);
+    }
+    return out.send(const _Done([], 0));
+  }
   final files = <File>[];
   _walk(root, files, () => out.send(0), isRoot: true);
   files.sort((a, b) => a.path.compareTo(b.path));
