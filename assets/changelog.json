@@ -1,5 +1,21 @@
 [
   {
+    "version": "3.2.5",
+    "date": "2026-12-05",
+    "summary": "The About page no longer shows a statistics switch that did nothing.",
+    "fr": { "summary": "La page À propos n'affiche plus un interrupteur de statistiques qui ne servait à rien." },
+    "changed": [
+      {
+        "title": "No more statistics switch",
+        "text": "\"Send anonymous usage statistics\" was on in About, but Danon never sends any: the switch did nothing and said the opposite. It is gone; nothing changes in what Danon does.",
+        "fr": {
+          "title": "Plus d'interrupteur de statistiques",
+          "text": "« Envoyer des statistiques d'utilisation anonymes » était activé dans À propos, mais Danon n'en envoie jamais : l'interrupteur ne servait à rien et laissait croire le contraire. Il a disparu ; rien ne change dans ce que fait Danon."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.4",
     "date": "2026-12-05",
     "summary": "AIFF and APE files get their quality analysis too.",
