@@ -418,7 +418,8 @@ ID3 tag.
 `lib/plain_text.dart` (new), `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: accents and
 styled letters do not matter, and after the songs upstream finds come those that have every word typed
 somewhere in their title, artists and album. Comparing texts (`fold`) is about ten times faster. Test:
-`test/plain_text_test.dart`.
+`test/plain_text_test.dart`. `lib/pages/search_results.dart`: a few results start at the top of the page
+instead of its middle.
 
 ## Lighter (Windows)
 
