@@ -118,6 +118,8 @@ Future<void> main() async {
   final back = small == null ? null : windowsThumbnail(small, 48);
   check('with the same colours', back != null && (back[0] - 0).abs() < 4 && (back[2] - 90).abs() < 4 && (back[47 * 4] - 149).abs() < 4);
   check('none when there is little to gain', windowsSmallJpeg(png(1000, 1000, (x, y) => [1, 2, 3, 255]), 768) == null);
+  final kept = await smallPictureInBackground(png(90, 60, (x, y) => [1, 2, 3, 255]), 512);
+  check('for the media controls, always one, never bigger', kept != null && sizeOf(kept) == (90, 60));
   check('none for something else', windowsSmallJpeg(Uint8List.fromList(List.filled(300, 7)), 768) == null);
 
   check('a plain PNG can be copied', coloursOf(wide) == Colours.usual);
