@@ -50,6 +50,18 @@ and loaded into the program for nothing.
   copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
 
+## Lighter: big covers, and the trackpad timer
+
+- `lib/cover_copies.dart` (new), `lib/data.dart` `coverImageAt`, `lib/windows_thumbnail.dart`:
+  covers taken out of music files are often 3000 pixels wide, and were decoded whole to show a
+  thumbnail (0.5 s of processor at every start on the author's library, the same again for the
+  Artists page). A JPEG copy of 768 pixels is made once, in the background, in
+  `%LOCALAPPDATA%\Danon\Cache\covers-small`, and used for covers shown up to 512 pixels wide.
+  Colour profiles are applied; transparent or turned pictures are left alone. Windows only.
+- `windows/runner/flutter_window.cpp` `GestureTimerProc`: the Flutter engine follows trackpad
+  gestures with a timer that fires 64 times a second for as long as the program runs, also
+  minimised. It is stopped when no gesture is going on; the touch that begins one starts it.
+
 ## Added: missing files are shown
 
 Upstream only says so when a track is played.
