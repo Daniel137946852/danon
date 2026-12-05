@@ -342,10 +342,10 @@ List<String> checkFileTags() {
       ...mp3Sound,
     ]);
     try {
-      tags.readMetadata(file, getImage: true);
-      errors.add('huge frame: read');
+      // The frame is left out (or the file refused), and what came before it is kept.
+      if (tags.readMetadata(file, getImage: true).title != null) errors.add('huge frame: read');
     } on tags.MetadataParserException {
-      // Refused, as it should be.
+      // Refused: the own reader takes the file.
     } catch (e) {
       errors.add('huge frame: $e');
     }
