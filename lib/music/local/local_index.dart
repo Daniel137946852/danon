@@ -4,10 +4,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'file_tags.dart';
 import 'local_source.dart';
 
 /// Current on-disk schema version for local_index.json.
 const int localIndexVersion = 1;
+
+/// FORK CHANGE: raised when tags are read better: files that seemed to have none are read again,
+/// once.
+const _tagsVersion = 1;
 
 /// Loads cached entries from [path]. Returns an empty list if the file is missing,
 /// corrupted, or has an incompatible schema version (caller falls back to a full scan).
@@ -21,8 +26,9 @@ List<LocalEntry> loadLocalIndex(String path) {
     final raw = decoded['entries'];
     if (raw is! List) return const [];
     final out = <LocalEntry>[];
+    final again = decoded['tags'] != _tagsVersion;
     for (final item in raw) {
-      final entry = _entryFromJson(item);
+      final entry = _entryFromJson(item, again);
       if (entry == null) return const [];
       out.add(entry);
     }
@@ -36,6 +42,7 @@ List<LocalEntry> loadLocalIndex(String path) {
 void saveLocalIndex(String path, List<LocalEntry> entries) {
   final text = jsonEncode({
     'version': localIndexVersion,
+    'tags': _tagsVersion,
     'entries': [for (final e in entries) _entryToJson(e)],
   });
   final f = File(path);
@@ -61,6 +68,7 @@ bool sameLocalEntries(List<LocalEntry> a, List<LocalEntry> b) {
         x.number != y.number ||
         x.durationMs != y.durationMs ||
         x.size != y.size ||
+        x.readAgain != y.readAgain ||
         x.modified.millisecondsSinceEpoch !=
             y.modified.millisecondsSinceEpoch ||
         x.artists.length != y.artists.length) {
@@ -89,7 +97,7 @@ Map<String, Object?> _entryToJson(LocalEntry e) => {
   'cover': e.cover,
 };
 
-LocalEntry? _entryFromJson(Object? raw) {
+LocalEntry? _entryFromJson(Object? raw, bool again) {
   if (raw is! Map) return null;
   final path = raw['path'];
   final mtimeMs = raw['mtimeMs'];
@@ -141,5 +149,8 @@ LocalEntry? _entryFromJson(Object? raw) {
     cover: cover,
     modified: DateTime.fromMillisecondsSinceEpoch(mtimeMs),
     size: size,
+    readAgain:
+        again &&
+        (album.isEmpty || durationMs == 0 || [title, album, ...artists].any(looksMisread)),
   );
 }

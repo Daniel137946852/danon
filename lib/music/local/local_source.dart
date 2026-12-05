@@ -18,10 +18,12 @@ import 'package:path/path.dart' as p;
 import '../../l10n/danon.dart';
 import '../../l10n/l10n.dart';
 import '../../local_lists/store.dart';
+import '../../plain_text.dart';
 import '../../sort_order.dart';
 import '../lrc.dart';
 import '../models.dart';
 import '../source.dart';
+import 'file_tags.dart';
 import 'mp3_info.dart';
 import 'wav_tags.dart';
 
@@ -46,7 +48,21 @@ const _coverNames = ['cover', 'folder', 'front', 'album', 'albumart'];
 const _coverExts = ['.jpg', '.jpeg', '.png', '.webp'];
 
 /// Folding for search and grouping: lowercase, trim, collapse whitespace.
-String fold(String s) => s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+/// FORK CHANGE: the pattern is only used on the few texts that need it, ten times faster: a search
+/// goes through every song.
+String fold(String s) {
+  final t = s.toLowerCase().trim();
+  for (var i = 0, last = 0; i < t.length; i++) {
+    final c = t.codeUnitAt(i);
+    if (c < 0x20 || c == 0x20 && last == 0x20 || c >= 0x80 && _spaces.hasMatch(t[i])) {
+      return t.replaceAll(_spaces, ' ');
+    }
+    last = c;
+  }
+  return t;
+}
+
+final _spaces = RegExp(r'\s+');
 
 /// A song in the scan results. Only primitive types, so it can cross isolates.
 class LocalEntry {
@@ -64,6 +80,7 @@ class LocalEntry {
     required this.modified,
     this.size = 0,
     String? tagAlbumArtist,
+    this.readAgain = false,
   }) : tagAlbumArtist = tagAlbumArtist ?? albumArtist;
 
   final String path, title, album, cover;
@@ -77,6 +94,9 @@ class LocalEntry {
   final List<String> artists;
   final int year, disc, number, durationMs, size;
   final DateTime modified;
+
+  /// FORK CHANGE: an earlier version may have missed its tags (local_index.dart).
+  final bool readAgain;
 }
 
 class LocalSource extends Source {
@@ -375,9 +395,10 @@ class LocalSource extends Source {
     SearchKind kind, {
     int offset = 0,
   }) async {
-    final q = fold(query);
+    // FORK CHANGE: accents and styled letters do not matter (plain_text.dart).
+    final q = plainText(fold(query));
     if (q.isEmpty) return const SearchResult();
-    bool hit(String s) => fold(s).contains(q);
+    bool hit(String s) => plainText(fold(s)).contains(q);
 
     List<T> page<T>(List<T> all) => all.skip(offset).take(pageSize).toList();
     bool more(int n) => offset + pageSize < n;
@@ -388,6 +409,15 @@ class LocalSource extends Source {
           for (final e in _entries)
             if (hit(e.title) || e.artists.any(hit) || hit(e.album)) e,
         ];
+        // FORK CHANGE: then the songs that have every word somewhere ("the artist the title").
+        final words = plainWords(q);
+        if (words.length > 1) {
+          final found = all.toSet();
+          all.addAll([
+            for (final e in _entries)
+              if (!found.contains(e) && _hasWords(e, words)) e,
+          ]);
+        }
         return SearchResult(
           tracks: page(all).map(track).toList(),
           more: more(all.length),
@@ -413,6 +443,11 @@ class LocalSource extends Source {
       case SearchKind.shows:
         return const SearchResult();
     }
+  }
+
+  static bool _hasWords(LocalEntry e, List<String> words) {
+    final own = plainWords(plainText([e.title, ...e.artists, e.album].join(' ')));
+    return words.every((w) => own.any((o) => o.startsWith(w)));
   }
 
   /// The whole local library is returned at once.
@@ -651,11 +686,15 @@ class LocalSource extends Source {
         translation: _readSidecar(base, '.trans.lrc') ?? '',
       );
     }
-    final String embedded;
+    String embedded;
     try {
       embedded = tags.readMetadata(File(id)).lyrics ?? '';
     } catch (_) {
-      return const Lyrics();
+      embedded = '';
+    }
+    // FORK CHANGE: the tags the library does not read (file_tags.dart).
+    if (parseLrc(embedded).isEmpty) {
+      embedded = readFileTags(File(id), cover: false)?.lyrics ?? '';
     }
     // Embedded lyrics may be plain text (no timestamps); then treat it as having no line-by-line lyrics.
     if (parseLrc(embedded).isEmpty) return const Lyrics();
@@ -686,9 +725,10 @@ class LocalSource extends Source {
 
   static String? _readText(String path) {
     final f = File(path);
+    var bytes = Uint8List(0);
     try {
       if (!f.existsSync()) return null;
-      final bytes = f.readAsBytesSync();
+      bytes = f.readAsBytesSync();
       if (bytes.length >= 2) {
         final data = ByteData.sublistView(bytes);
         final endian = switch (data.getUint16(0)) {
@@ -716,7 +756,9 @@ class LocalSource extends Source {
     } on FileSystemException {
       return null;
     } on FormatException {
-      return null; // non-UTF-8 LRC (e.g. GBK) isn't supported yet
+      // FORK CHANGE: French (and other Western) lyrics saved by old programs.
+      return looksWestern(bytes) ? westernText(bytes) : null;
+      // other non-UTF-8 LRC (e.g. GBK) isn't supported yet
     }
   }
 }
@@ -882,6 +924,7 @@ LocalEntry _cloneEntry(LocalEntry e, {String? path, String? cover}) =>
       cover: cover ?? e.cover,
       modified: e.modified,
       size: e.size,
+      readAgain: e.readAgain,
     );
 
 /// The folder an album lives in. Per-disc subfolders like CD1 or Disc 2 count as the parent,
@@ -970,7 +1013,8 @@ tags.AudioMetadata _readScanMetadata(File file) {
       cached.modified.millisecondsSinceEpoch ==
           stat.modified.millisecondsSinceEpoch &&
       cached.size == stat.size &&
-      // FORK CHANGE: a WAV or AIFF that an earlier version read wrongly is read again.
+      // FORK CHANGE: what an earlier version read wrongly is read again.
+      !cached.readAgain &&
       !((isWav || isAiff) && _readWrongly(cached))) {
     if (folderCover.isNotEmpty) {
       // Folder covers always take precedence over embedded art, so tags don't need re-reading.
@@ -999,27 +1043,37 @@ tags.AudioMetadata _readScanMetadata(File file) {
     return wav.hasId3 && library != null && !looksGarbled(library) ? library : _clean(ofFile);
   }
 
+  // FORK CHANGE: the files whose tags the library cannot read (file_tags.dart).
+  final isFlac = p.extension(path).toLowerCase() == '.flac';
+  final own = _misread(m, path) || isFlac && startsWithId3(f) ? readFileTags(f) : null;
+
   final (fileArtist, fileTitle) = _fromFilename(
     p.basenameWithoutExtension(path),
   );
-  final title = text(wav?.title, m?.title) ?? fileTitle;
-  var artists = splitArtists(text(wav?.artist, m?.artist) ?? '');
+  final title = own?.title ?? text(wav?.title, m?.title) ?? fileTitle;
+  var artists = splitArtists(own?.artist ?? text(wav?.artist, m?.artist) ?? '');
   if (artists.isEmpty && m != null) {
     artists = [for (final s in m.performers) ...splitArtists(s)];
   }
   if (artists.isEmpty && fileArtist.isNotEmpty) artists = [fileArtist];
-  final album = text(wav?.album, m?.album) ?? '';
-  final albumArtist = _clean(m?.albumArtist) ?? '';
+  final album = own?.album ?? text(wav?.album, m?.album) ?? '';
+  final albumArtist = own?.albumArtist ?? _clean(m?.albumArtist) ?? '';
 
   final isMp3 = p.extension(path).toLowerCase() == '.mp3';
-  var duration = (isMp3 ? infoHeaderDuration(f) : null) ?? m?.duration;
+  var duration =
+      (isMp3 ? infoHeaderDuration(f) : null) ??
+      (isFlac || m == null ? own?.duration : null) ??
+      m?.duration;
   if (duration == null || duration == Duration.zero) duration = wav?.duration;
 
   var cover = folderCover;
-  if (cover.isEmpty && m != null && m.pictures.isNotEmpty) {
+  final pictures = m != null && m.pictures.isNotEmpty
+      ? m.pictures
+      : [if (own?.cover case final c?) tags.Picture(c, _pictureType(c), tags.PictureType.coverFront)];
+  if (cover.isEmpty && pictures.isNotEmpty) {
     // The album artist may not be settled yet, so deduplicate by folder + album name.
     final key = album.isEmpty ? path : '$albumFolder\x01${fold(album)}';
-    cover = tagCovers[key] ??= _saveCover(m.pictures, key, cacheDir);
+    cover = tagCovers[key] ??= _saveCover(pictures, key, cacheDir);
   }
 
   final rawAlbumArtist = album.isEmpty ? '' : albumArtist;
@@ -1031,9 +1085,9 @@ tags.AudioMetadata _readScanMetadata(File file) {
       album: album,
       albumArtist: rawAlbumArtist,
       tagAlbumArtist: rawAlbumArtist,
-      year: m?.year?.year ?? 0,
-      disc: m?.discNumber ?? folderDisc ?? 0,
-      number: m?.trackNumber ?? 0,
+      year: _known(own?.year) ?? m?.year?.year ?? 0,
+      disc: _known(own?.disc) ?? m?.discNumber ?? folderDisc ?? 0,
+      number: _known(own?.number) ?? m?.trackNumber ?? 0,
       durationMs: duration?.inMilliseconds ?? 0,
       cover: cover,
       modified: stat.modified,
@@ -1042,6 +1096,22 @@ tags.AudioMetadata _readScanMetadata(File file) {
     true,
   );
 }
+
+/// FORK CHANGE: whether the tag library could not read the file at [path], found nothing in it, or
+/// not what was written.
+bool _misread(tags.AudioMetadata? m, String path) {
+  if (const ['wav', 'aiff', 'ape'].contains(audioTypes[p.extension(path).toLowerCase()])) return false;
+  final texts = [m?.title, m?.artist, m?.album, m?.albumArtist].nonNulls;
+  return texts.isEmpty || texts.any(looksMisread);
+}
+
+int? _known(int? n) => n == 0 ? null : n;
+
+String _pictureType(Uint8List b) => switch (b[0]) {
+  0x89 => 'image/png',
+  0x52 => 'image/webp',
+  _ => 'image/jpeg',
+};
 
 /// FORK CHANGE: no length, or text that looks like UTF-8 read as Latin-1.
 bool _readWrongly(LocalEntry e) =>
