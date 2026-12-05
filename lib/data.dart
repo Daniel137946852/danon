@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 
 import 'cache/image_cache.dart';
+import 'cover_copies.dart';
 import 'music/models.dart' as m;
 import 'sort_order.dart';
 
@@ -17,6 +18,17 @@ ImageProvider coverImage(String id) {
     return FileImage(File(Uri.parse(id).toFilePath()));
   }
   return FileImage(File(id));
+}
+
+/// FORK CHANGE: [coverImage] for a cover shown [width] pixels wide, or [height] high: a big one
+/// comes from its small copy (cover_copies.dart).
+ImageProvider coverImageAt(String id, int? width, [int? height]) {
+  final px = width ?? height;
+  return ResizeImage.resizeIfNeeded(
+    width,
+    height,
+    coverImage(px == null ? id : CoverCopies.instance.pick(id, px)),
+  );
 }
 
 class Track {
