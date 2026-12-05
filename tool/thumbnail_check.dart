@@ -1,9 +1,11 @@
-// Checks lib/windows_thumbnail.dart (the small picture copies behind cover colours) with
-// pictures made here. Windows only; plain Dart:
+// Checks lib/windows_thumbnail.dart (the small picture copies behind cover colours) and
+// lib/cover_copies.dart with pictures made here. Windows only; plain Dart:
 //   dart --packages=.dart_tool\package_config.json tool\thumbnail_check.dart
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:yesplaymusic/cover_copies.dart';
 import 'package:yesplaymusic/windows_thumbnail.dart';
 
 int _failures = 0;
@@ -101,6 +103,64 @@ Future<void> main() async {
     good += results.where((p) => p != null && p.length == 48 * 48 * 4).length;
   }
   check('300 pictures, six at a time in background isolates (${watch.elapsedMilliseconds} ms)', good == 300);
+
+  // The small copies of big covers (lib/cover_copies.dart).
+  (int, int) sizeOf(Uint8List jpeg) {
+    final b = ByteData.sublistView(jpeg);
+    for (var i = 2; ; i += 2 + b.getUint16(i + 2)) {
+      if (jpeg[i + 1] == 0xc0) return (b.getUint16(i + 7), b.getUint16(i + 5));
+    }
+  }
+
+  final wide = png(2400, 1500, (x, y) => [x >> 4, y >> 3, 90], alpha: false);
+  final small = windowsSmallJpeg(wide, 768);
+  check('a JPEG with its shorter side at 768', small != null && sizeOf(small) == (1229, 768));
+  final back = small == null ? null : windowsThumbnail(small, 48);
+  check('with the same colours', back != null && (back[0] - 0).abs() < 4 && (back[2] - 90).abs() < 4 && (back[47 * 4] - 149).abs() < 4);
+  check('none when there is little to gain', windowsSmallJpeg(png(1000, 1000, (x, y) => [1, 2, 3, 255]), 768) == null);
+  check('none for something else', windowsSmallJpeg(Uint8List.fromList(List.filled(300, 7)), 768) == null);
+
+  check('a plain PNG can be copied', coloursOf(wide) == Colours.usual);
+  check('not one with transparency', coloursOf(red) == null);
+  check('a plain JPEG can be copied', small != null && coloursOf(small) == Colours.usual);
+  // [jpeg] with a block of [type] holding [text] after its first bytes.
+  Uint8List with_(int type, List<int> data) =>
+      Uint8List.fromList([0xff, 0xd8, 0xff, type, (data.length + 2) >> 8, (data.length + 2) & 255, ...data, ...small!.skip(2)]);
+  List<int> icc(String name) => [...'ICC_PROFILE\x00\x01\x01'.codeUnits, ...List.filled(40, 0), ...name.codeUnits, ...List.filled(20, 0)];
+  check('the usual profile changes nothing', coloursOf(with_(0xe2, icc('sRGB IEC61966-2.1'))) == Colours.usual);
+  check('nor written with two bytes a letter', coloursOf(with_(0xe2, icc('s\x00R\x00G\x00B\x00'))) == Colours.usual);
+  check('another one is applied', coloursOf(with_(0xe2, icc('Adobe RGB (1998)'))) == Colours.profile);
+  List<int> exif(int turn) => [...'Exif\x00\x00II*\x00'.codeUnits, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, turn, 0, 0, 0, 0, 0, 0, 0];
+  check('a picture that is not turned', coloursOf(with_(0xe1, exif(1))) == Colours.usual);
+  check('a turned one is left alone', coloursOf(with_(0xe1, exif(6))) == null);
+  check('a cut one too', coloursOf(Uint8List.sublistView(small!, 0, 40)) == null);
+
+  final tmp = Directory.systemTemp.createTempSync('danon_covers_');
+  try {
+    File cover(String name, Uint8List bytes) => File('${tmp.path}\\covers\\$name')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+    final noise = Random(5);
+    final big = cover('${'0a' * 8}-${'1b' * 32}.png', png(1300, 1300, (x, y) => [x >> 3, y >> 3, noise.nextInt(256)], alpha: false));
+    final light = cover('${'0a' * 8}-${'2c' * 32}.png', png(1300, 1300, (x, y) => [1, 2, 3], alpha: false));
+    final other = cover('Cover.png', big.readAsBytesSync());
+    final copies = CoverCopies(delay: const Duration(milliseconds: 50));
+    final id = Uri.file(big.path).toString();
+    check('a cover with no copy yet is shown from itself', copies.pick(id, 40) == id);
+    check('so is one of the person\'s own files', copies.pick(other.path, 40) == other.path && CoverCopies.copyOf(other.path) == null);
+    copies.pick(light.path, 40);
+    final copy = File(CoverCopies.copyOf(big.path)!);
+    for (var i = 0; i < 100 && !copy.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    check('its copy is made in the background', copy.existsSync() && copy.lengthSync() < big.lengthSync());
+    check('a light file needs none', !File(CoverCopies.copyOf(light.path)!).existsSync());
+    check('what is on screen does not change', copies.pick(id, 40) == id);
+    check('the next time the copy is shown', CoverCopies().pick(id, 40) == copy.path);
+    check('but not for a big picture', CoverCopies().pick(id, 900) == id);
+  } finally {
+    tmp.deleteSync(recursive: true);
+  }
 
   stdout.writeln(_failures == 0 ? 'All checks passed.' : '$_failures check(s) failed.');
   exitCode = _failures == 0 ? 0 : 1;
