@@ -1,5 +1,21 @@
 [
   {
+    "version": "3.2.3",
+    "date": "2026-12-05",
+    "summary": "A rare crash at start on some graphics cards is fixed: Danon is now built with Flutter 3.50.2.",
+    "fr": { "summary": "Un plantage rare au démarrage sur certaines cartes graphiques est corrigé : Danon est maintenant compilé avec Flutter 3.50.2." },
+    "fixed": [
+      {
+        "title": "A rare crash at start, for good",
+        "text": "About once in two hundred starts, Danon could close by itself on some graphics cards, NVIDIA in particular: two parts of the graphics engine used the card at the same time. Danon is now built with Flutter 3.50.2, which fixes it.",
+        "fr": {
+          "title": "Un plantage rare au démarrage, pour de bon",
+          "text": "Environ une fois sur deux cents démarrages, Danon pouvait se fermer tout seul sur certaines cartes graphiques, NVIDIA surtout : deux parties du moteur graphique utilisaient la carte en même temps. Danon est maintenant compilé avec Flutter 3.50.2, qui corrige ce problème."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.2",
     "date": "2026-12-05",
     "summary": "Security fixes for plugins, backups and MCP, settings that survive a crash, music that no longer stops on a missing file, and Danon's own pages in French.",
