@@ -855,14 +855,40 @@ void _folderWorker((SendPort, String, String, Map<String, LocalEntry>) args) {
   var parsedCount = 0;
   for (final f in files) {
     final path = p.normalize(f.absolute.path);
-    final (entry, parsed) = _entry(
-      f,
-      path,
-      cacheDir,
-      folderCovers,
-      tagCovers,
-      cached[path],
-    );
+    // FORK CHANGE: a file gone since the folder was listed is left out, and a file that makes a
+    // reader fail keeps its name and is read again next time. Upstream lost the whole folder for
+    // one such file (this isolate died: no new songs, an empty library at the first scan), and
+    // saved a gone file with a size of -1, which made the next start throw the whole index away.
+    final stat = f.statSync();
+    if (stat.type == FileSystemEntityType.notFound) {
+      out.send(1);
+      continue;
+    }
+    (LocalEntry, bool) done;
+    try {
+      done = _entry(f, stat, path, cacheDir, folderCovers, tagCovers, cached[path]);
+    } catch (_) {
+      final (artist, title) = _fromFilename(p.basenameWithoutExtension(path));
+      done = (
+        LocalEntry(
+          path: path,
+          title: title,
+          artists: [if (artist.isNotEmpty) artist],
+          album: '',
+          albumArtist: '',
+          year: 0,
+          disc: 0,
+          number: 0,
+          durationMs: 0,
+          cover: '',
+          modified: stat.modified,
+          size: stat.size,
+          readAgain: true,
+        ),
+        true,
+      );
+    }
+    final (entry, parsed) = done;
     if (parsed) parsedCount++;
     entries.add(entry);
     out.send(1);
@@ -991,13 +1017,13 @@ tags.AudioMetadata _readScanMetadata(File file) {
 
 (LocalEntry, bool) _entry(
   File f,
+  FileStat stat,
   String path,
   String cacheDir,
   Map<String, String> folderCovers,
   Map<String, String> tagCovers,
   LocalEntry? cached,
 ) {
-  final stat = f.statSync();
   final dir = p.dirname(path);
   final (folder: albumFolder, disc: folderDisc) = _albumLocation(dir);
   String coverIn(String folder) =>
