@@ -18,6 +18,9 @@ waits for the old one), `41f622c` (selection in search fields).
 - `lib/analytics.dart`: the GA4 measurement ID is empty, so no usage statistics are
   ever sent. Upstream ships its own ID, which reports to the original author's
   GA4 property.
+- `lib/pages/settings.dart` (since 3.2.5, the author's decision): the About page no longer
+  shows "Send anonymous usage statistics". The switch was on and did nothing, while saying
+  that statistics were sent. The rest of `analytics.dart` is left as upstream wrote it.
 
 ## Updates
 
