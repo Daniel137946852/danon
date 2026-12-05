@@ -30,6 +30,22 @@
           "title": "Un volume plus léger",
           "text": "Changer le volume ne met à jour que son propre bouton, au lieu de toutes les pages."
         }
+      },
+      {
+        "title": "Big covers open faster",
+        "text": "Covers of several megabytes were decoded whole to show a thumbnail. A small copy is now made once and used for small pictures: half a second of processor less at every start, and pages of covers fill in at once.",
+        "fr": {
+          "title": "Les grandes pochettes s'ouvrent plus vite",
+          "text": "Des pochettes de plusieurs mégaoctets étaient décodées en entier pour afficher une vignette. Une petite copie est maintenant faite une fois pour toutes : une demi-seconde de processeur en moins à chaque démarrage, et les pages de pochettes se remplissent d'un coup."
+        }
+      },
+      {
+        "title": "A deeper sleep at rest",
+        "text": "With nothing to do, Danon woke the processor 64 times a second for trackpad gestures that were not there. It now only does so during one.",
+        "fr": {
+          "title": "Un repos plus profond",
+          "text": "Sans rien à faire, Danon réveillait le processeur 64 fois par seconde pour des gestes du pavé tactile qui n'existaient pas. Il ne le fait plus que pendant un geste."
+        }
       }
     ],
     "fixed": [
