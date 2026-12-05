@@ -109,6 +109,30 @@
         }
       },
       {
+        "title": "One Danon at a time",
+        "text": "Opening Danon while it was already running, in the tray for instance, started a second copy on the same data, which could damage the settings. It now brings the window back.",
+        "fr": {
+          "title": "Un seul Danon à la fois",
+          "text": "Ouvrir Danon alors qu'il tournait déjà, par exemple près de l'horloge, lançait une deuxième copie sur les mêmes données, ce qui pouvait abîmer les paramètres. La fenêtre revient maintenant au premier plan."
+        }
+      },
+      {
+        "title": "Selecting text in search boxes",
+        "text": "The text of a search box can be selected with the mouse. This and the previous fix come from the latest work on YesPlayMusic.",
+        "fr": {
+          "title": "Sélectionner le texte des recherches",
+          "text": "Le texte d'une recherche se sélectionne à la souris. Cette correction et la précédente viennent des derniers travaux sur YesPlayMusic."
+        }
+      },
+      {
+        "title": "1 track, not 1 tracks",
+        "text": "Counts of tracks, albums and folders are in the singular where they should be.",
+        "fr": {
+          "title": "1 titre, et plus « 1 titres »",
+          "text": "Les nombres de titres, d'albums et de dossiers s'accordent maintenant au singulier."
+        }
+      },
+      {
         "title": "The Find Plugins button",
         "text": "On Windows it opened the Documents folder instead of the web page.",
         "fr": {
