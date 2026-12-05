@@ -213,6 +213,7 @@ List<String> checkLatestRelease() {
   r.expect(plainNotes(source) == readable, 'markdown marks are removed (${jsonEncode(plainNotes(source))})');
   r.expect(plainNotes('') == '' && plainNotes('\n\n\n') == '', 'empty notes stay empty');
   r.expect(plainNotes('2 * 3 = 6 and snake_case_name') == '2 * 3 = 6 and snake_case_name', 'ordinary text is left alone');
+  r.expect(plainNotes('- **Un titre** -- ce qu’il fait.', language: 'fr') == '• Un titre : ce qu’il fait.', 'a French colon has a space before it');
   return r.errors;
 }
 
