@@ -51,6 +51,57 @@ void GiveMemoryBack() {
                            static_cast<SIZE_T>(-1));
 }
 
+// FORK CHANGE: the Flutter engine follows two-finger gestures of the trackpad with
+// a timer of its view (14 ms) that never stops: 64 wake-ups of the processor a
+// second with the program at rest, minimised or in the tray. It only has work from
+// the moment fingers touch the pad until the content stops gliding, so it rests
+// the rest of the time; the touch that begins a gesture starts it again.
+constexpr UINT_PTR kGestureTimer = 1;  // kDirectManipulationTimer in the engine
+constexpr UINT kGestureTimerMs = 14;
+constexpr ULONGLONG kGlideMs = 5000;
+constexpr ULONGLONG kLongGestureMs = 60 * 1000;
+
+LRESULT CALLBACK GestureTimerProc(HWND view, UINT message, WPARAM wparam,
+                                  LPARAM lparam, UINT_PTR id, DWORD_PTR) {
+  static UINT32 contact = 0;
+  static ULONGLONG touched = 0;
+  static ULONGLONG until = GetTickCount64() + kGlideMs;
+  switch (message) {
+    case DM_POINTERHITTEST:
+      contact = GET_POINTERID_WPARAM(wparam);
+      touched = GetTickCount64();
+      until = touched + kGlideMs;
+      SetTimer(view, kGestureTimer, kGestureTimerMs, nullptr);
+      break;
+    case WM_SIZE:
+      // The engine gives gestures their new area: it is taken in by a few ticks.
+      until = std::max(until, GetTickCount64() + 1000);
+      SetTimer(view, kGestureTimer, kGestureTimerMs, nullptr);
+      break;
+    case WM_TIMER:
+      if (wparam == kGestureTimer) {
+        const ULONGLONG now = GetTickCount64();
+        POINTER_INPUT_TYPE type;
+        LASTINPUTINFO input{sizeof(input), 0};
+        // Fingers still on the pad, or (should Windows not say so) a gesture begun
+        // less than a minute ago by somebody who has not stopped since.
+        if ((contact && GetPointerType(contact, &type) && type == PT_TOUCHPAD) ||
+            (now < touched + kLongGestureMs && GetLastInputInfo(&input) &&
+             GetTickCount() - input.dwTime < kGlideMs)) {
+          until = now + kGlideMs;
+        } else if (now > until) {
+          contact = 0;
+          KillTimer(view, kGestureTimer);
+        }
+      }
+      break;
+    case WM_NCDESTROY:
+      RemoveWindowSubclass(view, GestureTimerProc, id);
+      break;
+  }
+  return DefSubclassProc(view, message, wparam, lparam);
+}
+
 // Sent to top-level windows when Explorer restarts; tray icons must be re-added.
 const UINT kTaskbarCreated = RegisterWindowMessage(L"TaskbarCreated");
 
@@ -200,6 +251,7 @@ bool FlutterWindow::OnCreate() {
   HWND view = flutter_controller_->view()->GetNativeWindow();
   SetChildContent(view);
   SetWindowSubclass(view, ViewProc, 1, 0);
+  SetWindowSubclass(view, GestureTimerProc, 2, 0);
   taskbar_controls_ = std::make_unique<TaskbarControls>(GetHandle());
   media_session_ = std::make_unique<WindowsMediaSession>(
       GetHandle(), flutter_controller_->engine()->messenger(),
