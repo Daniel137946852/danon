@@ -10,7 +10,7 @@
         "text": "After starting Danon, the song left paused last time often showed no lyrics (empty in Now Playing, no line in the bar) until you pressed Play. They are there right away now.",
         "fr": {
           "title": "Paroles du titre en pause",
-          "text": "Au démarrage de Danon, le titre laissé en pause la dernière fois n'affichait souvent pas ses paroles (vide dans « Now Playing », pas de ligne dans la barre) tant qu'on n'appuyait pas sur Lecture. Elles sont là tout de suite maintenant."
+          "text": "Au démarrage de Danon, le titre laissé en pause la dernière fois n'affichait souvent pas ses paroles (vide dans « Lecture en cours », pas de ligne dans la barre) tant qu'on n'appuyait pas sur Lecture. Elles sont là tout de suite maintenant."
         }
       }
     ]
