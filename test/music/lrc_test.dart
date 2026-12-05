@@ -3,6 +3,12 @@ import 'package:yesplaymusic/music/lrc.dart';
 import 'package:yesplaymusic/music/models.dart';
 
 void main() {
+  // FORK CHANGE
+  test('lines that end with a carriage return alone', () {
+    final ls = parseLrc('[00:01.00]a\r[00:02.00]b\r\n[00:03.00]c\n[00:04.00]d');
+    expect(ls.map((l) => (l.start, l.text)), [(1000, 'a'), (2000, 'b'), (3000, 'c'), (4000, 'd')]);
+  });
+
   // Several timestamps on one line expand into several lines sorted by time; .5 is 500ms, not 5ms.
   test('repeated stamps expand and sort, fractions scale', () {
     final ls = parseLrc(
