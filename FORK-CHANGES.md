@@ -148,8 +148,7 @@ remembered by the id made from their tags.
   writes, a `.bak` refreshed at most every six hours, an unreadable file set aside as
   `.corrupt-<date>`, nothing changed when saving fails. A track is kept by path and size.
 - `lib/music/local/local_source.dart`: the like and playlist operations. Liked songs also show
-  up as a fixed "Liked Songs" playlist. Files that are away (disconnected drive) keep their
-  places and are only left out of what is shown.
+  up as a fixed "Liked Songs" playlist. Files that are away keep their places.
 - `lib/state.dart`: loads the likes at startup and refreshes the pages after changes.
 - Backup, restore and moved files carry and follow them (below). Nothing leaves the computer.
 - `test/local_lists/`, `tool/local_lists_check.dart`.
@@ -188,6 +187,7 @@ updates somewhere else. Now:
 - a backup without plugins leaves every plugin setting of this computer alone;
 - the MCP server's settings and the cache folder (whose contents "Clear cache" deletes) are always
   this computer's own. `checkRestoredRights` in `test/backup/backup_checks.dart` covers all of it.
+
 ## Added: What's New and the update notice
 
 The release notes of each version are shipped inside the program, and a notice appears when
@@ -394,10 +394,31 @@ larger than the file, as in WAVs written to a pipe (length 0:00).
 - `lib/music/local/local_source.dart`: uses it for `.wav` files (a readable ID3 value still
   comes first) and `.aiff` files. A cached one with no length or with garbled text is read
   again at the next scan.
-- Not corrected (rare): MP3 ID3v2 text stored as UTF-16 big-endian comes out garbled from the
-  same library.
 - `lib/state.dart`: songs of a saved queue that carry those wrong values take the library's.
 - `test/local_wav/`, `tool/wav_tags_check.dart`.
+
+## Fixed: songs that lost all their tags
+
+The same library gives up on a whole file for one odd field: an empty track number, a "CD1" or a
+comment without "=" in a FLAC or Ogg cost the song its title, artist, album, cover and length. It
+does not read ID3v2.2 tags (old iTunes MP3s), big-endian UTF-16, nor a FLAC that starts with an
+ID3 tag.
+
+- `lib/music/local/file_tags.dart` (new): a second reader, ported from the author's former app, that
+  leaves out what is odd and keeps the rest. Only used for the files the library fails on or
+  misreads: the others are read as before.
+- `lib/music/local/local_source.dart`: uses it for tags and for lyrics (also those in `TXXX`,
+  `SYNCEDLYRICS` and `UNSYNCEDLYRICS`). A `.lrc` file that is not UTF-8 is read when it looks like
+  Western text.
+- `lib/music/local/local_index.dart`: songs that seemed to have no tags are read again once.
+- `test/local_tags/`, `tool/file_tags_check.dart`.
+
+## Changed: searches of local songs
+
+`lib/plain_text.dart` (new), `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: accents and
+styled letters do not matter, and after the songs upstream finds come those that have every word typed
+somewhere in their title, artists and album. Comparing texts (`fold`) is about ten times faster. Test:
+`test/plain_text_test.dart`.
 
 ## Lighter (Windows)
 
