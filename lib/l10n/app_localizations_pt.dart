@@ -613,7 +613,19 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String sourceFolderAlbums(int folders, int albums) {
-    return '$folders pastas, $albums álbuns';
+    String _temp0 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders pastas',
+      one: '$folders pasta',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      albums,
+      locale: localeName,
+      other: '$albums álbuns',
+      one: '$albums álbum',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
@@ -1232,17 +1244,35 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String countTracks(int count) {
-    return '$count faixas';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count faixas',
+      one: '$count faixa',
+    );
+    return '$_temp0';
   }
 
   @override
   String countSongs(int count) {
-    return '$count músicas';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count músicas',
+      one: '$count música',
+    );
+    return '$_temp0';
   }
 
   @override
   String countAlbums(int count) {
-    return '$count álbuns';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count álbuns',
+      one: '$count álbum',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1267,7 +1297,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String albumTracksDuration(int tracks, int minutes) {
-    return '$tracks faixas · $minutes min';
+    String _temp0 = intl.Intl.pluralLogic(
+      tracks,
+      locale: localeName,
+      other: '$tracks faixas',
+      one: '$tracks faixa',
+    );
+    return '$_temp0 · $minutes min';
   }
 
   @override
@@ -1359,7 +1395,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String playlistTagCount(String tag, int count) {
-    return '\"$tag\" tem $count faixas';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count faixas',
+      one: '$count faixa',
+    );
+    return '\"$tag\" tem $_temp0';
   }
 
   @override

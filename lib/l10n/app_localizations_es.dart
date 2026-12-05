@@ -614,7 +614,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String sourceFolderAlbums(int folders, int albums) {
-    return '$folders carpetas, $albums álbumes';
+    String _temp0 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders carpetas',
+      one: '$folders carpeta',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      albums,
+      locale: localeName,
+      other: '$albums álbumes',
+      one: '$albums álbum',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
@@ -1237,17 +1249,35 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String countTracks(int count) {
-    return '$count canciones';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canciones',
+      one: '$count canción',
+    );
+    return '$_temp0';
   }
 
   @override
   String countSongs(int count) {
-    return '$count canciones';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canciones',
+      one: '$count canción',
+    );
+    return '$_temp0';
   }
 
   @override
   String countAlbums(int count) {
-    return '$count álbumes';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count álbumes',
+      one: '$count álbum',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1272,7 +1302,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String albumTracksDuration(int tracks, int minutes) {
-    return '$tracks canciones · $minutes min';
+    String _temp0 = intl.Intl.pluralLogic(
+      tracks,
+      locale: localeName,
+      other: '$tracks canciones',
+      one: '$tracks canción',
+    );
+    return '$_temp0 · $minutes min';
   }
 
   @override
@@ -1363,7 +1399,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String playlistTagCount(String tag, int count) {
-    return '«$tag» tiene $count canciones';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canciones',
+      one: '$count canción',
+    );
+    return '«$tag» tiene $_temp0';
   }
 
   @override
