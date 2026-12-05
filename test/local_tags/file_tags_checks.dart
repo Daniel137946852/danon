@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:audio_metadata_reader/audio_metadata_reader.dart' as tags;
 import 'package:yesplaymusic/music/local/file_tags.dart';
 
 const _title = 'L’été à Ünïque Ø', _artist = 'Édith Piaf', _album = 'Été';
@@ -330,6 +331,28 @@ List<String> checkFileTags() {
         }
       }
     }
+
+    // The tag library (third_party/audio_metadata_reader/DANON.md) allocated the sizes it read
+    // before reading: a small MP3 whose title says 2 GB took 2 GB.
+    final peak = ProcessInfo.maxRss;
+    final watch = Stopwatch()..start();
+    file.writeAsBytesSync([
+      ...ascii.encode('ID3'), 3, 0, 0, ..._safe(40), //
+      ...ascii.encode('TIT2'), 0x7f, 0xff, 0xff, 0xf0, 0, 0, 0, 65, ...List.filled(29, 0),
+      ...mp3Sound,
+    ]);
+    try {
+      // The frame is left out (or the file refused), and what came before it is kept.
+      if (tags.readMetadata(file, getImage: true).title != null) errors.add('huge frame: read');
+    } on tags.MetadataParserException {
+      // Refused: the own reader takes the file.
+    } catch (e) {
+      errors.add('huge frame: $e');
+    }
+    if (ProcessInfo.maxRss - peak > 200 << 20 || watch.elapsedMilliseconds > 1000) {
+      errors.add('huge frame: ${(ProcessInfo.maxRss - peak) >> 20} MB, ${watch.elapsedMilliseconds} ms');
+    }
+    if (readFileTags(file) == null) errors.add('huge frame: own reader');
 
     if (westernText(latin1.encode('« Été »')) != '« Été »') errors.add('Western text');
     if (westernText([...utf8.encode('« Été »'), 0xc3]) != '« Été »�') errors.add('UTF-8 cut short');

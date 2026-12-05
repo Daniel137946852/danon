@@ -25,7 +25,7 @@ listed below, which remain under their own licenses.
 | [pointycastle](https://pub.dev/packages/pointycastle) | Cryptography for plugins | MIT |
 | [flutter_svg](https://pub.dev/packages/flutter_svg) | Icons | MIT |
 | [qr_flutter](https://pub.dev/packages/qr_flutter) | Sign-in QR codes | BSD 3-Clause |
-| [audio_metadata_reader](https://pub.dev/packages/audio_metadata_reader) | Reading tags of local music | MIT |
+| [audio_metadata_reader](https://pub.dev/packages/audio_metadata_reader) | Reading tags of local music (Danon: patched copy in `third_party/audio_metadata_reader`) | MIT |
 
 The full dependency list with exact versions is in [pubspec.lock](pubspec.lock).
 

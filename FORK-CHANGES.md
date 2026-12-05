@@ -98,7 +98,8 @@ language of the app in French, and stays in English in the others.
   pure Dart: the code that writes backups or installs updates is not touched and its log
   stays in English. `lib/l10n/l10n.dart`: one line tells them the language.
 - `assets/changelog.json`: a `fr` object next to the English texts. The text of a GitHub
-  release has both languages and the update notice shows the right one.
+  release has both languages and the update notice shows the right one (`plainNotes` in
+  `lib/whatsnew/release.dart` puts a space before the colon in French, since 3.2.3).
 - `test/l10n/danon_l10n_checks.dart`, `tool/l10n_check.dart`: read the code and fail when a
   text has no French, or French no text.
 
@@ -304,20 +305,22 @@ violation, or the scan never ended (seen with 250 albums on an RTX 4070 laptop, 
   cover with two equally strong colours got the other one. Colours already cached are kept.
 - `tool/thumbnail_check.dart` (Windows).
 
-## Known: rare NVIDIA driver crash (Flutter 3.50.0 and 3.50.1, also upstream and 3.2.0)
+## Fixed: rare NVIDIA driver crash (built with Flutter 3.50.2 since 3.2.3)
 
-About one first start in two hundred ended in an access violation in `nvwgf2umx.dll`. A crash
-dump showed a picture being uploaded from Flutter's IO thread (`ImageDecoderImpeller`,
-`GL_Flush`) while the raster thread was creating render targets: the ANGLE race of
-flutter/flutter#196618 and #196846. The big-library crash above is the same race. It is fixed
-by flutter/flutter#196897 (Direct3D multithread protection), cherry-picked to Flutter's 3.50
-branch but not in a release yet (3.50.2 expected). Checked with that branch: published 3.2.0
-finished 3 of 12 first starts on a 5000-track library, the old cover colour code on the fixed
-engine 18 of 18; 200 first starts on a small library without a crash. Switching to the Skia
-renderer does not avoid it (1 crash in 120 starts).
+About one first start in two hundred ended in an access violation in `nvwgf2umx.dll` (Flutter
+3.50.0 and 3.50.1, also upstream and Danon up to 3.2.2). A crash dump showed a picture being
+uploaded from Flutter's IO thread (`ImageDecoderImpeller`, `GL_Flush`) while the raster thread
+was creating render targets: the ANGLE race of flutter/flutter#196618 and #196846. The
+big-library crash above is the same race. It is fixed by flutter/flutter#196897 (Direct3D
+multithread protection), released in Flutter 3.50.2, which `.github/workflows/build-windows.yml`
+now uses (upstream's own workflows still say 3.50.1). Checked before the release with Flutter's
+3.50 branch: published 3.2.0 finished 3 of 12 first starts on a 5000-track library, the old
+cover colour code on the fixed engine 18 of 18; 200 first starts on a small library without a
+crash. Switching to the Skia renderer does not avoid it (1 crash in 120 starts).
 
-When 3.50.2 is out: set `FLUTTER_VERSION` in `.github/workflows/build-windows.yml`, build,
-repeat the starts; the processor-side cover colours could then give way to upstream's again.
+The processor-side cover colours above stay: upstream's way reads pictures back from the
+graphics card (`toByteData`), and such a read-back caused another crash (`lib/playback_artwork.dart`,
+under "Lighter: big covers" above).
 
 ## Fixed: settings lost after a crash
 
@@ -413,6 +416,43 @@ ID3 tag.
 - `lib/music/local/local_index.dart`: songs that seemed to have no tags are read again once.
 - `test/local_tags/`, `tool/file_tags_check.dart`.
 
+## Fixed: damaged files that took gigabytes, or a whole folder (since 3.2.3)
+
+- `third_party/audio_metadata_reader/` (new, see its `DANON.md`): a copy of the tag library
+  1.8.1, used through `dependency_overrides` in `pubspec.yaml`, with two small changes. It
+  allocated every size read from a file before reading: in a test with 600 damaged copies of a
+  few music files, one damaged MP3 in thirty made it take 300 MB to 3.4 GB and up to five
+  seconds (1.8 GB and a frozen window for 0.75 s in Danon 3.2.2 with six such files). A size
+  larger than what is left in the file is now refused, and an ID3v2 tag stops at such a frame,
+  keeping the frames before it. On the author's 47 files the library reads exactly the same as
+  before; on 1,400 damaged ones it takes at most 2 MB. Check in
+  `test/local_tags/file_tags_checks.dart`.
+- `lib/music/local/local_source.dart` `_folderWorker`: every folder is read in one background
+  isolate, and one uncaught error in it lost the whole folder (its songs not updated, none at
+  the first scan). A file that makes a reader fail now keeps its name and is read again next
+  time (`readAgain`, saved in `local_index.json` as `again`). A file deleted after the folder
+  was listed is left out: it was saved with a size of -1, which made the next start throw
+  the whole index away and read everything again.
+
+## Changed: the place in the queue is saved on its own (since 3.2.3)
+
+`lib/state.dart`, `lib/player_state_store.dart`: while a song played, the position changed and the
+whole queue was written to `player.json` every 2 seconds (encoded in a new isolate, written with a
+flush). With 5000 songs queued that was 3.3 MB each time: 184 MB written in a minute, measured.
+`player.json` (same format, plus `id` and `saved`) is now written when the queue, its original
+order, its origin, shuffle or repeat change, compared by identity; in between, only
+`{of, index, position, saved}` goes to `player-position.json`. At start the place is taken from
+that file when `of` is the `id` of `player.json` and it is newer; otherwise from `player.json`
+as before. Quitting still writes the whole state. Tests in `test/app/queue_test.dart`.
+
+## Fixed: songs under paths longer than 260 characters (Windows, since 3.2.3)
+
+`windows/runner/runner.exe.manifest`: `longPathAware`. Without it, Windows kept Danon to 260
+characters even where long paths are turned on (`LongPathsEnabled`): listing a deeper folder
+failed, the scan skipped it as unreadable, and its songs were missing without a word. With it
+they are listed, read, analysed (mpv opens them) and played. Where Windows does not allow long
+paths nothing changes. Checked on a copy of the 3.2.3 build with paths of 500 characters.
+
 ## Changed: searches of local songs
 
 `lib/plain_text.dart` (new), `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: accents and
@@ -470,7 +510,11 @@ this engine (Impeller has no software back end).
   SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
   release" ticked, also creates a DRAFT release (the tag is created when the draft is
   published; the run that this tag starts makes no second draft). No secrets, no signing.
-  The zip is compressed with Deflate's strongest setting.
+  The zip is compressed with Deflate's strongest setting. It builds with Flutter 3.50.2
+  (`FLUTTER_VERSION`), one step ahead of upstream's own workflows.
+- `pubspec.yaml` `dependency_overrides`: `audio_metadata_reader` comes from
+  `third_party/audio_metadata_reader` (see its `DANON.md`); `pubspec.lock` records it as a
+  path package, and `flutter pub get --enforce-lockfile` accepts it.
 - `README.md`: a short "Danon" section at the top says what Danon is and where to download
   it; the rest is upstream's README, unchanged (its download table and badges describe the
   original project).

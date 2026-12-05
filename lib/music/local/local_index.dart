@@ -95,6 +95,8 @@ Map<String, Object?> _entryToJson(LocalEntry e) => {
   'number': e.number,
   'durationMs': e.durationMs,
   'cover': e.cover,
+  // FORK CHANGE: a file that could not be read at all is tried again at the next start too.
+  if (e.readAgain) 'again': true,
 };
 
 LocalEntry? _entryFromJson(Object? raw, bool again) {
@@ -150,7 +152,8 @@ LocalEntry? _entryFromJson(Object? raw, bool again) {
     modified: DateTime.fromMillisecondsSinceEpoch(mtimeMs),
     size: size,
     readAgain:
+        raw['again'] == true ||
         again &&
-        (album.isEmpty || durationMs == 0 || [title, album, ...artists].any(looksMisread)),
+            (album.isEmpty || durationMs == 0 || [title, album, ...artists].any(looksMisread)),
   );
 }

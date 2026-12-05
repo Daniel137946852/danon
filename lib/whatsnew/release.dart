@@ -124,8 +124,9 @@ List<ReleaseAsset> _assets(Object? list) {
 
 /// The release text made readable without a Markdown renderer: heading, quote, bold, code and
 /// link marks are removed, list items get a bullet, `--` after a title becomes a colon, and
-/// lines that were only wrapped in the source are joined again.
-String plainNotes(String markdown) {
+/// lines that were only wrapped in the source are joined again. In French the colon has a space
+/// before it, as in Danon's other French texts.
+String plainNotes(String markdown, {String language = 'en'}) {
   final heading = RegExp(r'^#{1,6}\s+');
   final bullet = RegExp(r'^[-*+]\s+');
   final quote = RegExp(r'^>\s?');
@@ -161,7 +162,7 @@ String plainNotes(String markdown) {
       .replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => m[1]!)
       .replaceAllMapped(RegExp(r'`([^`\n]+)`'), (m) => m[1]!)
       .replaceAllMapped(RegExp(r'\[([^\]\n]+)\]\([^)\s]+\)'), (m) => m[1]!)
-      .replaceAll(' -- ', ': ')
+      .replaceAll(' -- ', language == 'fr' ? ' : ' : ': ')
       .trim();
 }
 

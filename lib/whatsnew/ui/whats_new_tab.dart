@@ -220,7 +220,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                       constraints: const BoxConstraints(maxHeight: 240),
                       child: SingleChildScrollView(
                         child: tx(
-                          plainNotes(notesIn(uiLanguage, u.latestNotes)),
+                          plainNotes(notesIn(uiLanguage, u.latestNotes), language: uiLanguage),
                           12,
                           w: w500,
                           c: P.muted,

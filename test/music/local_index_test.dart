@@ -75,6 +75,31 @@ void main() {
     expect(e.size, entry.size);
   });
 
+  // FORK CHANGE: a song that could not be read is tried again at the next start too.
+  test('keeps a song to read again', () {
+    final indexPath = p.join(tmp.path, 'local_index.json');
+    final again = LocalEntry(
+      path: '/music/b.mp3',
+      title: 'b',
+      artists: const [],
+      album: '',
+      albumArtist: '',
+      year: 0,
+      disc: 0,
+      number: 0,
+      durationMs: 0,
+      cover: '',
+      modified: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+      size: 10,
+      readAgain: true,
+    );
+    final entries = [_sample(albumArtist: ''), again];
+    saveLocalIndex(indexPath, entries);
+    final loaded = loadLocalIndex(indexPath);
+    expect([for (final e in loaded) e.readAgain], [false, true]);
+    expect(sameLocalEntries(loaded, entries), isTrue);
+  });
+
   test('returns empty list when file is missing', () {
     expect(loadLocalIndex(p.join(tmp.path, 'missing.json')), isEmpty);
   });

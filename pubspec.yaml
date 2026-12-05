@@ -1,7 +1,7 @@
 name: yesplaymusic
 description: "YesPlayMusic — a desktop music player with a plugin system."
 publish_to: 'none'
-version: 3.2.2+1
+version: 3.2.3+1
 
 environment:
   sdk: ^3.14.0
@@ -31,6 +31,10 @@ dependencies:
   qr_flutter: ^4.1.0
 
 dependency_overrides:
+  # FORK CHANGE (Danon): 1.8.1 with one fix (a damaged file could make it allocate gigabytes);
+  # see third_party/audio_metadata_reader/DANON.md.
+  audio_metadata_reader:
+    path: third_party/audio_metadata_reader
   # Temporary until a pub.dev release of media_kit_libs_windows_audio includes
   # Windows ARM64 libmpv support. Keep this pinned to an exact upstream commit.
   media_kit_libs_windows_audio:

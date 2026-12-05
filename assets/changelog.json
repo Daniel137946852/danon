@@ -1,5 +1,55 @@
 [
   {
+    "version": "3.2.3",
+    "date": "2026-12-05",
+    "summary": "A rare crash at start on some graphics cards is fixed, damaged music files no longer slow down or hide the others, and a long queue no longer wears the disk.",
+    "fr": { "summary": "Un plantage rare au démarrage sur certaines cartes graphiques est corrigé, les fichiers de musique abîmés ne ralentissent ni ne cachent plus les autres, et une longue file d'attente n'use plus le disque." },
+    "changed": [
+      {
+        "title": "A long queue no longer wears the disk",
+        "text": "While a song played, Danon wrote its whole queue to the disk every two seconds just to remember the place in it: 3 MB each time with 5,000 songs queued, about 11 GB an hour. Only the place is written now, and the queue when it changes. Danon still starts again where you were.",
+        "fr": {
+          "title": "Une longue file d'attente n'use plus le disque",
+          "text": "Pendant la lecture, Danon réécrivait toute sa file d'attente sur le disque toutes les deux secondes, rien que pour retenir où il en était : 3 Mo à chaque fois avec 5 000 titres, environ 11 Go par heure. Seule la position est écrite maintenant, et la file quand elle change. Danon reprend toujours là où vous en étiez."
+        }
+      }
+    ],
+    "fixed": [
+      {
+        "title": "A rare crash at start, for good",
+        "text": "About once in two hundred starts, Danon could close by itself on some graphics cards, NVIDIA in particular: two parts of the graphics engine used the card at the same time. Danon is now built with Flutter 3.50.2, which fixes it.",
+        "fr": {
+          "title": "Un plantage rare au démarrage, pour de bon",
+          "text": "Environ une fois sur deux cents démarrages, Danon pouvait se fermer tout seul sur certaines cartes graphiques, NVIDIA surtout : deux parties du moteur graphique utilisaient la carte en même temps. Danon est maintenant compilé avec Flutter 3.50.2, qui corrige ce problème."
+        }
+      },
+      {
+        "title": "A damaged file no longer eats the memory",
+        "text": "One broken size in a music file, an MP3 most often, could make Danon take up to several gigabytes of memory and stall for seconds while it read the library. Such a size is now refused, and the rest of the file is still read.",
+        "fr": {
+          "title": "Un fichier abîmé ne dévore plus la mémoire",
+          "text": "Une seule taille cassée dans un fichier de musique, le plus souvent un MP3, pouvait faire prendre à Danon plusieurs gigaoctets de mémoire et le bloquer quelques secondes pendant la lecture de la bibliothèque. Une telle taille est maintenant refusée, et le reste du fichier est quand même lu."
+        }
+      },
+      {
+        "title": "One odd file no longer costs the others",
+        "text": "A song deleted while the library was being read made Danon read the whole library again at the next start, and a file that could not be read at all would have hidden its whole folder. Now only that file is left out or keeps its name, and it is tried again next time.",
+        "fr": {
+          "title": "Un fichier bizarre ne pénalise plus les autres",
+          "text": "Un titre supprimé pendant la lecture de la bibliothèque faisait tout relire au démarrage suivant, et un fichier illisible aurait caché tout son dossier. Maintenant seul ce fichier est laissé de côté ou garde son nom, et il est réessayé la fois suivante."
+        }
+      },
+      {
+        "title": "Songs deep in long folders",
+        "text": "Songs whose full path is longer than 260 characters, deep folders with long album names for instance, were silently left out of the library. They are found and played now, when long paths are turned on in Windows.",
+        "fr": {
+          "title": "Les titres au fond de longs dossiers",
+          "text": "Les titres dont le chemin complet dépasse 260 caractères, par exemple dans des dossiers profonds aux longs noms d'albums, manquaient dans la bibliothèque sans rien dire. Ils sont maintenant trouvés et lus, quand les chemins longs sont activés dans Windows."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.2",
     "date": "2026-12-05",
     "summary": "Security fixes for plugins, backups and MCP, settings that survive a crash, music that no longer stops on a missing file, and Danon's own pages in French.",
