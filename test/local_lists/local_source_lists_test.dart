@@ -81,7 +81,8 @@ void main() {
     lists.add(made.id, const [ListedTrack('x/Some One - Gone.wav', size: 1)]);
     await src.addToPlaylist(made.id, [songs[1].id]);
     final page = await src.playlist(made.id);
-    expect((page.trackCount, names(page.tracks)), (3, ['A', 'Gone', 'B']));
+    expect(page.trackCount, 3);
+    expect(names(page.tracks), ['A', 'Gone', 'B']);
     expect([for (final t in page.tracks) t.unavailable], [false, true, false]);
     expect(page.tracks[1].artistNames, 'Some One');
     await src.movePlaylistTrack(made.id, 1, 0);
