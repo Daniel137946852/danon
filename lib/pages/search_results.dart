@@ -273,6 +273,9 @@ class _SearchResultsState extends State<SearchResults> {
         Expanded(
           child: AnimatedSwitcher(
             transitionBuilder: fadeOnly,
+            // FORK CHANGE: a few results start at the top, not in the middle of the page
+            layoutBuilder: (child, others) =>
+                Stack(fit: StackFit.expand, children: [...others, ?child]),
             duration: const Duration(milliseconds: 220),
             child: _tabBody(active),
           ),
