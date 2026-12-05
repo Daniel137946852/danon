@@ -24,6 +24,14 @@
     ],
     "changed": [
       {
+        "title": "A search that forgives",
+        "text": "Accents and fancy letters no longer matter: \"etoile\" finds \"Étoile\", \"message\" finds \"𝐌𝐄𝐒𝐒𝐀𝐆𝐄\". An artist and a title can be typed together.",
+        "fr": {
+          "title": "Une recherche moins difficile",
+          "text": "Les accents et les lettres décorées ne comptent plus : « etoile » trouve « Étoile », « message » trouve « 𝐌𝐄𝐒𝐒𝐀𝐆𝐄 ». On peut taper l'artiste et le titre ensemble."
+        }
+      },
+      {
         "title": "Lighter volume",
         "text": "Moving the volume only updates its own button, instead of every page.",
         "fr": {
@@ -106,6 +114,14 @@
         "fr": {
           "title": "Un fichier manquant n'arrête plus la musique",
           "text": "Un fichier supprimé, déplacé ou abîmé est passé, et le titre suivant est lu. Si tout un disque est débranché, la musique s'arrête et la file d'attente garde sa place."
+        }
+      },
+      {
+        "title": "Songs keep their title and cover",
+        "text": "One badly filled field, such as an empty track number, made a song lose its title, artist, cover and length. Old iTunes MP3s, lyrics saved in several ways and French .lrc files of old programs are read too. Songs that were missed are read again by themselves.",
+        "fr": {
+          "title": "Les titres gardent leur nom et leur pochette",
+          "text": "Un seul champ mal rempli, comme un numéro de piste vide, faisait perdre à un titre son nom, son artiste, sa pochette et sa durée. Les vieux MP3 d'iTunes, les paroles enregistrées de plusieurs façons et les fichiers .lrc français d'anciens programmes sont lus aussi. Les titres concernés sont relus tout seuls."
         }
       },
       {
