@@ -109,6 +109,14 @@
         }
       },
       {
+        "title": "A rare crash at start",
+        "text": "With a big cover on the current track, Danon could close by itself at start or when the track changed: the picture for Windows' media controls was read back from the graphics card. It is now made without it.",
+        "fr": {
+          "title": "Un plantage rare au démarrage",
+          "text": "Avec une grande pochette sur le titre en cours, Danon pouvait se fermer tout seul au démarrage ou au changement de titre : l'image des commandes multimédias de Windows était relue depuis la carte graphique. Elle est maintenant faite sans elle."
+        }
+      },
+      {
         "title": "One Danon at a time",
         "text": "Opening Danon while it was already running, in the tray for instance, started a second copy on the same data, which could damage the settings. It now brings the window back.",
         "fr": {
