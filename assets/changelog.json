@@ -2,8 +2,8 @@
   {
     "version": "3.2.3",
     "date": "2026-12-05",
-    "summary": "A rare crash at start on some graphics cards is fixed: Danon is now built with Flutter 3.50.2.",
-    "fr": { "summary": "Un plantage rare au démarrage sur certaines cartes graphiques est corrigé : Danon est maintenant compilé avec Flutter 3.50.2." },
+    "summary": "A rare crash at start on some graphics cards is fixed, and damaged music files no longer slow down or hide the others.",
+    "fr": { "summary": "Un plantage rare au démarrage sur certaines cartes graphiques est corrigé, et les fichiers de musique abîmés ne ralentissent ni ne cachent plus les autres." },
     "fixed": [
       {
         "title": "A rare crash at start, for good",
@@ -11,6 +11,22 @@
         "fr": {
           "title": "Un plantage rare au démarrage, pour de bon",
           "text": "Environ une fois sur deux cents démarrages, Danon pouvait se fermer tout seul sur certaines cartes graphiques, NVIDIA surtout : deux parties du moteur graphique utilisaient la carte en même temps. Danon est maintenant compilé avec Flutter 3.50.2, qui corrige ce problème."
+        }
+      },
+      {
+        "title": "A damaged file no longer eats the memory",
+        "text": "One broken size in a music file, an MP3 most often, could make Danon take up to several gigabytes of memory and stall for seconds while it read the library. Such a size is now refused, and the rest of the file is still read.",
+        "fr": {
+          "title": "Un fichier abîmé ne dévore plus la mémoire",
+          "text": "Une seule taille cassée dans un fichier de musique, le plus souvent un MP3, pouvait faire prendre à Danon plusieurs gigaoctets de mémoire et le bloquer quelques secondes pendant la lecture de la bibliothèque. Une telle taille est maintenant refusée, et le reste du fichier est quand même lu."
+        }
+      },
+      {
+        "title": "One odd file no longer costs the others",
+        "text": "A song deleted while the library was being read made Danon read the whole library again at the next start, and a file that could not be read at all would have hidden its whole folder. Now only that file is left out or keeps its name, and it is tried again next time.",
+        "fr": {
+          "title": "Un fichier bizarre ne pénalise plus les autres",
+          "text": "Un titre supprimé pendant la lecture de la bibliothèque faisait tout relire au démarrage suivant, et un fichier illisible aurait caché tout son dossier. Maintenant seul ce fichier est laissé de côté ou garde son nom, et il est réessayé la fois suivante."
         }
       }
     ]
