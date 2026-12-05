@@ -15,6 +15,8 @@ class PlayerStateSnapshot {
     required this.shuffle,
     required this.repeat,
     this.unshuffled,
+    this.id = '',
+    this.saved = 0,
   });
 
   final List<m.Track> tracks;
@@ -25,6 +27,11 @@ class PlayerStateSnapshot {
   final String name;
   final bool shuffle;
   final String repeat;
+
+  /// FORK CHANGE (Danon): which queue this is, and when it was written (ms since epoch), so a
+  /// later position saved on its own (player-position.json) can be matched to it.
+  final String id;
+  final int saved;
 }
 
 String encodePlayerStateSnapshot(PlayerStateSnapshot snapshot) => jsonEncode({
@@ -36,6 +43,8 @@ String encodePlayerStateSnapshot(PlayerStateSnapshot snapshot) => jsonEncode({
   'name': snapshot.name,
   'shuffle': snapshot.shuffle,
   'repeat': snapshot.repeat,
+  if (snapshot.id.isNotEmpty) 'id': snapshot.id,
+  if (snapshot.saved != 0) 'saved': snapshot.saved,
 });
 
 typedef StateEncoder<T> = String Function(T);

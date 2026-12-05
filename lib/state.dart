@@ -2545,6 +2545,50 @@ class AppState extends ChangeNotifier {
   bool _playerStructureDirty = false;
   bool _disposed = false;
 
+  // FORK CHANGE (Danon): while a song plays only its place changes, every 2 seconds. Upstream wrote
+  // the whole queue each time: with 5000 songs queued, 3.3 MB every 2 seconds (184 MB a minute,
+  // most of a processor core). player.json is now written when the queue itself changes, and the
+  // place in between goes to player-position.json, which names the queue it belongs to.
+  static String _spotPath() => p.join(supportDir(), 'player-position.json');
+  late final _spotStore = AsyncAtomicStateStore<Map<String, Object?>>(
+    path: _spotPath(),
+    encode: jsonEncode,
+    encodeInIsolate: false,
+    onError: (e) => debugPrint('player position: $e'),
+  );
+
+  /// The queue last written to player.json (its songs by identity, and the rest of its shape).
+  String _queueId = '';
+  List<Track>? _savedQueue, _savedOriginal;
+  String _savedShape = '';
+  static int _queueSeq = 0;
+  static final _session = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  String _shape() => '$queueFrom\x00$_queueName\x00$shuffle\x00${repeatMode.name}';
+
+  bool _sameAsSaved() {
+    bool same(List<Track>? a, List<Track>? b) {
+      if (a == null || b == null) return a == b;
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!identical(a[i], b[i])) return false;
+      }
+      return true;
+    }
+
+    return _queueId.isNotEmpty &&
+        _savedShape == _shape() &&
+        same(_savedQueue, queue) &&
+        same(_savedOriginal, _unshuffled);
+  }
+
+  void _rememberSaved(String id) {
+    _queueId = id;
+    _savedQueue = List.of(queue);
+    _savedOriginal = _unshuffled == null ? null : List.of(_unshuffled!);
+    _savedShape = _shape();
+  }
+
   void _restorePlayer() {
     try {
       final f = File(_playerPath());
@@ -2556,9 +2600,24 @@ class AppState extends ChangeNotifier {
           if (x is Map) Track.of(m.Track.fromJson(x.cast())),
       ];
       if (ts.isEmpty) return;
+      // FORK CHANGE: the place saved since, when it belongs to this queue.
+      var spot = j;
+      final id = j['id'];
+      if (id is String && id.isNotEmpty) {
+        try {
+          final s = jsonDecode(File(_spotPath()).readAsStringSync());
+          if (s is Map &&
+              s['of'] == id &&
+              (s['saved'] as num? ?? 0) > (j['saved'] as num? ?? 0)) {
+            spot = s.cast<String, Object?>();
+          }
+        } catch (_) {
+          // None, or unreadable: the place in player.json.
+        }
+      }
       queue = ts;
-      index = ((j['index'] as num?)?.toInt() ?? 0).clamp(0, ts.length - 1);
-      position = ((j['position'] as num?)?.toDouble() ?? 0).clamp(
+      index = ((spot['index'] as num?)?.toInt() ?? 0).clamp(0, ts.length - 1);
+      position = ((spot['position'] as num?)?.toDouble() ?? 0).clamp(
         0,
         track.seconds.toDouble(),
       );
@@ -2568,6 +2627,7 @@ class AppState extends ChangeNotifier {
       if (shuffle) _unshuffled = _restoreUnshuffled(j['unshuffled'], ts);
       repeatMode = _parseLoopMode(j['repeat']);
       playing = false;
+      if (id is String && id.isNotEmpty) _rememberSaved(id);
     } catch (e) {
       debugPrint('player: $e');
     }
@@ -2624,12 +2684,14 @@ class AppState extends ChangeNotifier {
     _playerSave = Timer(const Duration(seconds: 2), _savePlayer);
   }
 
+  /// The whole queue, for player.json. FORK CHANGE: it is remembered as the saved one.
   PlayerStateSnapshot _playerSnapshot() {
     final real = [
       for (final t in queue)
         if (t.ref != null) t,
     ];
     final original = _unshuffled;
+    if (!_sameAsSaved()) _rememberSaved('$_session-${++_queueSeq}');
     return PlayerStateSnapshot(
       tracks: [for (final t in real) t.ref!],
       unshuffled: shuffle && original != null
@@ -2641,7 +2703,26 @@ class AppState extends ChangeNotifier {
       name: _queueName,
       shuffle: shuffle,
       repeat: repeatMode.name,
+      id: _queueId,
+      saved: DateTime.now().millisecondsSinceEpoch,
     );
+  }
+
+  /// FORK CHANGE: only the place in the queue saved last (player-position.json).
+  Map<String, Object?> _spotSnapshot() {
+    // As in [_playerSnapshot]: the place among the real songs, 0 when not one of them.
+    var at = -1, real = 0;
+    for (final t in queue) {
+      if (t.ref == null) continue;
+      if (at < 0 && identical(t, track)) at = real;
+      real++;
+    }
+    return {
+      'of': _queueId,
+      'index': math.max(0, at),
+      'position': position.floorToDouble(),
+      'saved': DateTime.now().millisecondsSinceEpoch,
+    };
   }
 
   void _playerStructureChanged() {
@@ -2653,6 +2734,8 @@ class AppState extends ChangeNotifier {
     if (!hasQueue) return;
     _playerSave?.cancel();
     _playerStateDirty = false;
+    // FORK CHANGE: the same queue as in player.json: only the place in it.
+    if (_sameAsSaved()) return _spotStore.schedule(_spotSnapshot());
     _playerStore.schedule(_playerSnapshot());
   }
 
@@ -4078,6 +4161,10 @@ class AppState extends ChangeNotifier {
     _playerStateDirty = false;
     _playerStructureDirty = false;
     _playerStore.clear();
+    // FORK CHANGE: and the place in it.
+    _spotStore.clear();
+    _queueId = '';
+    _savedQueue = _savedOriginal = null;
     notifyListeners();
   }
 
