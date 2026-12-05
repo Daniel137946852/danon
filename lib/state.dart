@@ -17,7 +17,7 @@ import 'library_pagination.dart';
 import 'local_lists/store.dart';
 import 'music/local/local_index.dart';
 import 'music/local/local_source.dart';
-import 'music/local/wav_tags.dart';
+import 'music/local/file_tags.dart';
 import 'music/lrc.dart' as lrc;
 import 'cache/audio_cache.dart';
 import 'cache/image_cache.dart';
@@ -644,7 +644,7 @@ class AppState extends ChangeNotifier {
     _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _dropLocalPlaylists(); // FORK CHANGE: they show the files that are there now
-    _repairQueuedWavs(src); // FORK CHANGE
+    _repairQueue(src); // FORK CHANGE
     final current = track;
     final ref = current.ref;
     if (ref != null &&
@@ -2573,16 +2573,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a WAV or AIFF file's
-  /// title read wrongly, and no length: those songs take what the library says now.
-  void _repairQueuedWavs(LocalSource src) {
-    bool wrong(Track t) {
-      final ref = t.ref;
-      if (ref == null || ref.source != src.id) return false;
-      final type = audioTypes[p.extension(ref.id).toLowerCase()];
-      return (type == 'wav' || type == 'aiff') &&
-          (t.seconds == 0 || [t.title, t.artist, t.album].any(looksGarbled));
-    }
+  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a local file's title read
+  /// wrongly, or no length: those songs take what the library says now.
+  void _repairQueue(LocalSource src) {
+    bool wrong(Track t) =>
+        t.ref?.source == src.id &&
+        (t.seconds == 0 || [t.title, t.artist, t.album].any(looksMisread));
 
     if (!queue.any(wrong)) return;
     final entries = {for (final e in src.entries) e.path: e};
