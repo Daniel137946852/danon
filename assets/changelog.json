@@ -28,6 +28,14 @@
           "title": "Un fichier bizarre ne pénalise plus les autres",
           "text": "Un titre supprimé pendant la lecture de la bibliothèque faisait tout relire au démarrage suivant, et un fichier illisible aurait caché tout son dossier. Maintenant seul ce fichier est laissé de côté ou garde son nom, et il est réessayé la fois suivante."
         }
+      },
+      {
+        "title": "Songs deep in long folders",
+        "text": "Songs whose full path is longer than 260 characters, deep folders with long album names for instance, were silently left out of the library. They are found and played now, when long paths are turned on in Windows.",
+        "fr": {
+          "title": "Les titres au fond de longs dossiers",
+          "text": "Les titres dont le chemin complet dépasse 260 caractères, par exemple dans des dossiers profonds aux longs noms d'albums, manquaient dans la bibliothèque sans rien dire. Ils sont maintenant trouvés et lus, quand les chemins longs sont activés dans Windows."
+        }
       }
     ]
   },
