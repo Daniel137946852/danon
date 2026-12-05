@@ -8,6 +8,7 @@ import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
 import '../menus.dart';
 import '../music/source.dart';
+import '../plain_text.dart';
 import '../sort_order.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -105,7 +106,7 @@ class PlaylistRowCache<T> {
     required String Function(T row) artist,
     required String Function(T row) album,
   }) {
-    final q = query.trim().toLowerCase();
+    final q = plainText(query.trim()); // FORK CHANGE: accents do not matter
     final cached = _rows;
     if (cached != null &&
         identical(input, _input) &&
@@ -130,7 +131,7 @@ class PlaylistRowCache<T> {
       // filter box no longer repeats the sort.
       prepared = [
         for (final row in input)
-          (row, '${title(row)} ${artist(row)} ${album(row)}'.toLowerCase()),
+          (row, plainText('${title(row)} ${artist(row)} ${album(row)}')),
       ];
       if (sort == 1) {
         sortByPinyin(prepared, (p) => title(p.$1), descending: descending);
