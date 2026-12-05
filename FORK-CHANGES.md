@@ -510,7 +510,11 @@ this engine (Impeller has no software back end).
   SHA-256 as an artifact. A `v*` tag, or a manual run from `main` with "Create a draft
   release" ticked, also creates a DRAFT release (the tag is created when the draft is
   published; the run that this tag starts makes no second draft). No secrets, no signing.
-  The zip is compressed with Deflate's strongest setting.
+  The zip is compressed with Deflate's strongest setting. It builds with Flutter 3.50.2
+  (`FLUTTER_VERSION`), one step ahead of upstream's own workflows.
+- `pubspec.yaml` `dependency_overrides`: `audio_metadata_reader` comes from
+  `third_party/audio_metadata_reader` (see its `DANON.md`); `pubspec.lock` records it as a
+  path package, and `flutter pub get --enforce-lockfile` accepts it.
 - `README.md`: a short "Danon" section at the top says what Danon is and where to download
   it; the rest is upstream's README, unchanged (its download table and badges describe the
   original project).
