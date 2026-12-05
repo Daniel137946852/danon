@@ -433,6 +433,17 @@ ID3 tag.
   was listed is left out: it was saved with a size of -1, which made the next start throw
   the whole index away and read everything again.
 
+## Changed: the place in the queue is saved on its own (since 3.2.3)
+
+`lib/state.dart`, `lib/player_state_store.dart`: while a song played, the position changed and the
+whole queue was written to `player.json` every 2 seconds (encoded in a new isolate, written with a
+flush). With 5000 songs queued that was 3.3 MB each time: 184 MB written in a minute, measured.
+`player.json` (same format, plus `id` and `saved`) is now written when the queue, its original
+order, its origin, shuffle or repeat change, compared by identity; in between, only
+`{of, index, position, saved}` goes to `player-position.json`. At start the place is taken from
+that file when `of` is the `id` of `player.json` and it is newer; otherwise from `player.json`
+as before. Quitting still writes the whole state. Tests in `test/app/queue_test.dart`.
+
 ## Fixed: songs under paths longer than 260 characters (Windows, since 3.2.3)
 
 `windows/runner/runner.exe.manifest`: `longPathAware`. Without it, Windows kept Danon to 260
