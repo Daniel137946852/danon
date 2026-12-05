@@ -98,7 +98,8 @@ language of the app in French, and stays in English in the others.
   pure Dart: the code that writes backups or installs updates is not touched and its log
   stays in English. `lib/l10n/l10n.dart`: one line tells them the language.
 - `assets/changelog.json`: a `fr` object next to the English texts. The text of a GitHub
-  release has both languages and the update notice shows the right one.
+  release has both languages and the update notice shows the right one (`plainNotes` in
+  `lib/whatsnew/release.dart` puts a space before the colon in French, since 3.2.3).
 - `test/l10n/danon_l10n_checks.dart`, `tool/l10n_check.dart`: read the code and fail when a
   text has no French, or French no text.
 
