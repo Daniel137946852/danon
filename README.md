@@ -131,12 +131,15 @@ See the [plugin development guide](docs/plugins.md) for the full API.
 
 ## AI assistants (MCP)
 
-The app has a built-in MCP server that lets AI agents such as Claude and Cursor search for songs, play music, and manage the queue and playlists for you. Turn it on in Settings → MCP. By default it only listens on `127.0.0.1:18888`, and you can enable token authentication and read-only mode.
+The app has a built-in MCP server that lets AI agents such as Claude and Cursor search for songs, play music, and manage the queue and playlists for you. Turn it on in Settings → MCP and copy the configuration from there: it holds the token the server asks for. It only listens on `127.0.0.1:18888`, and has a read-only mode.
 
 ```json
 {
   "mcpServers": {
-    "yesplaymusic": { "url": "http://127.0.0.1:18888/mcp" }
+    "yesplaymusic": {
+      "url": "http://127.0.0.1:18888/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
   }
 }
 ```

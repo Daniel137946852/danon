@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../l10n/danon.dart';
 import '../l10n/l10n.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
@@ -18,6 +19,7 @@ import '../plugin/installer.dart' show exportsOf;
 import '../plugin/manifest.dart';
 import '../plugin/plugin_source.dart';
 import '../state.dart';
+import '../settings_file.dart';
 import '../system.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -131,9 +133,7 @@ class _PluginSettingsState extends State<_PluginSettings> {
       if (r != null) {
         await app.setPluginSettings(r, values);
       } else if (values.entries.any((e) => _saved[e.key] != e.value)) {
-        final f = File(_dataFile);
-        await f.parent.create(recursive: true);
-        await f.writeAsString(jsonEncode({..._saved, ...values}));
+        writeWhole(_dataFile, jsonEncode({..._saved, ...values}));
       }
       if (_programs != app.allowPrograms.contains(_mf.id)) {
         await app.setAllowPrograms(_mf.id, _programs);
@@ -366,12 +366,17 @@ class _PluginSettingsState extends State<_PluginSettings> {
                   PermRow(
                     icon: 'download',
                     title: l.pluginAutoUpdate,
-                    detail: _updatable
-                        ? l.pluginAutoUpdateDetail
-                        : l.pluginAutoUpdateUnsupported,
+                    // FORK CHANGE: see AppState._autoUpdatePlugins.
+                    detail: !_updatable
+                        ? l.pluginAutoUpdateUnsupported
+                        : _programs
+                        ? tr(
+                            'Not while this plugin may run local programs: its new versions wait for your confirmation.',
+                          )
+                        : l.pluginAutoUpdateDetail,
                     trailing: Toggle(
-                      value: _updatable && _autoUpdate,
-                      onChanged: _updatable
+                      value: _updatable && !_programs && _autoUpdate,
+                      onChanged: _updatable && !_programs
                           ? (v) => setState(() => _autoUpdate = v)
                           : null,
                     ),
@@ -621,7 +626,8 @@ class _PluginSettingsState extends State<_PluginSettings> {
             Expanded(
               child: tx(label, 13, w: w500, c: P.muted),
             ),
-            if (s.link.isNotEmpty)
+            // FORK CHANGE: only a web address; a plugin could name a program here.
+            if (webAddress(s.link) != null)
               Tap(
                 onTap: () => openExternal(s.link),
                 builder: (_, h, _) => tx(

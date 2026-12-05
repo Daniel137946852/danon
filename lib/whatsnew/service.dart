@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../l10n/danon.dart';
 import '../log.dart';
 import '../state.dart';
 import '../version.dart';
@@ -19,8 +20,25 @@ class WhatsNewService extends ChangeNotifier {
   WhatsNewService._();
   static final instance = WhatsNewService._();
 
-  /// The notes of every version, newest first (empty until [load] is done).
-  List<ChangelogRelease> releases = const [];
+  /// The notes of every version in the language of the interface, newest first (empty until
+  /// [load] is done).
+  List<ChangelogRelease> get releases {
+    if (_language != uiLanguage) {
+      try {
+        _releases = parseChangelog(_json, language: uiLanguage);
+      } on FormatException catch (e) {
+        AppLog.write('W', 'whats-new: could not read the changelog: $e');
+      }
+      _language = uiLanguage;
+    }
+    return _releases;
+  }
+
+  List<ChangelogRelease> _releases = const [];
+  String _json = '[]';
+
+  /// The language [_releases] is in; null when [_json] was not read yet.
+  String? _language;
   bool loaded = false;
   String? _seen;
   Future<void>? _loading;
@@ -38,7 +56,8 @@ class WhatsNewService extends ChangeNotifier {
 
   Future<void> _load(AssetBundle bundle) async {
     try {
-      releases = parseChangelog(await bundle.loadString('assets/changelog.json'));
+      _json = await bundle.loadString('assets/changelog.json');
+      _language = null;
     } on Object catch (e) {
       AppLog.write('W', 'whats-new: could not read the changelog: $e');
     }

@@ -613,7 +613,19 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String sourceFolderAlbums(int folders, int albums) {
-    return '$folders cartelle, $albums album';
+    String _temp0 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders cartelle',
+      one: '$folders cartella',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      albums,
+      locale: localeName,
+      other: '$albums album',
+      one: '$albums album',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
@@ -1235,17 +1247,35 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String countTracks(int count) {
-    return '$count brani';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count brani',
+      one: '$count brano',
+    );
+    return '$_temp0';
   }
 
   @override
   String countSongs(int count) {
-    return '$count brani';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count brani',
+      one: '$count brano',
+    );
+    return '$_temp0';
   }
 
   @override
   String countAlbums(int count) {
-    return '$count album';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count album',
+      one: '$count album',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1270,7 +1300,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String albumTracksDuration(int tracks, int minutes) {
-    return '$tracks brani · $minutes min';
+    String _temp0 = intl.Intl.pluralLogic(
+      tracks,
+      locale: localeName,
+      other: '$tracks brani',
+      one: '$tracks brano',
+    );
+    return '$_temp0 · $minutes min';
   }
 
   @override
@@ -1361,7 +1397,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String playlistTagCount(String tag, int count) {
-    return '\"$tag\" contiene $count brani';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count brani',
+      one: '$count brano',
+    );
+    return '\"$tag\" contiene $_temp0';
   }
 
   @override

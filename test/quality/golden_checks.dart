@@ -14,9 +14,9 @@ import 'dart:typed_data';
 import 'package:yesplaymusic/quality/analysis.dart';
 import 'package:yesplaymusic/quality/container.dart';
 import 'package:yesplaymusic/quality/verdict.dart';
-import 'package:yesplaymusic/quality/wav.dart';
 
 import 'demo_signals.dart';
+import 'wav.dart';
 
 typedef Json = Map<String, Object?>;
 

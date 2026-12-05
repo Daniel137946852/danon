@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../l10n/danon.dart';
 import '../../theme.dart';
 import '../store.dart';
 import '../verdict.dart';
@@ -234,7 +235,7 @@ class _SpectrogramViewState extends State<SpectrogramView> {
                   ),
                   if (!_loading && _image == null)
                     Center(
-                      child: tx('Spectrogram not available', 13, w: w500, c: P.faint),
+                      child: tx(tr('Spectrogram not available'), 13, w: w500, c: P.faint),
                     ),
                 ],
               ),

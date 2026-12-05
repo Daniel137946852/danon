@@ -13,6 +13,10 @@ void main() {
     expect(await checkBackupRoundTrip(), isEmpty);
   });
 
+  test('a backup gives no rights to plugins or programs', () async {
+    expect(await checkRestoredRights(), isEmpty);
+  });
+
   test('damaged, hostile and cancelled backups never touch the current data', () async {
     expect(await checkBackupSafety(), isEmpty);
   });

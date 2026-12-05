@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../cache/image_cache.dart';
+import '../cover_copies.dart';
 
 const _maxArtworkEdge = 512;
 const _fallbackArtworkEdge = 256;
@@ -20,6 +21,13 @@ Future<McpArtwork?> loadMcpArtwork(
   final mimeType = _originalMimeType(bytes);
   if (mimeType != null && bytes.length <= maxBytes) {
     return (bytes: bytes, mimeType: mimeType);
+  }
+  // FORK CHANGE: not from the graphics card, see [smallPictureInBackground].
+  if (Platform.isWindows) {
+    final small = await smallPictureInBackground(bytes, _maxArtworkEdge);
+    if (small != null && small.length <= maxBytes) {
+      return (bytes: small, mimeType: 'image/jpeg');
+    }
   }
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   try {
@@ -41,6 +49,8 @@ Future<McpArtwork?> loadMcpArtwork(
 }
 
 Future<Uint8List> _readArtwork(String cover) {
+  // FORK CHANGE: a big cover comes from its small copy when there is one.
+  cover = CoverCopies.instance.pick(cover, _maxArtworkEdge);
   final uri = Uri.tryParse(cover);
   if (uri?.scheme == 'http' || uri?.scheme == 'https') {
     return ImageDiskCache.instance.bytes(cover);

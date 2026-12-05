@@ -7,7 +7,11 @@ GNU General Public License v3.0 (see `LICENSE`). Upstream copyright notices are 
 This file lists what this fork changes, as the GPL-3.0 asks. Every change in the
 source is also marked with a `FORK CHANGE` comment.
 
-Based on upstream `v3.1.1` (commit `42cb6b8`).
+Based on upstream `v3.1.1` (commit `42cb6b8`), with these later fixes of upstream:
+`82693d1` (search rows), `d3e1f30` and `a31582a` (unavailable tracks are skipped; local files keep
+Danon's own way, `AppState._passOver`), `e6900ee` (library timeline), `d810092` (a single instance;
+its names are Danon's and depend on the data folder, and a copy started by the one-click update
+waits for the old one), `41f622c` (selection in search fields).
 
 ## Privacy
 
@@ -49,6 +53,56 @@ and loaded into the program for nothing.
 - `windows/runner/Runner.rc`: the publisher in the file properties is `Danon`; upstream's
   copyright stays, followed by Danon's.
 - About page: a row crediting and linking the original project.
+
+## Small fixes to upstream's texts
+
+- `lib/l10n/app_{en,es,fr,it,nl,pt}.arb`: "1 track" instead of "1 tracks" (tracks, songs, albums,
+  folders).
+
+## Lighter: big covers, and the trackpad timer
+
+- `lib/cover_copies.dart` (new), `lib/data.dart` `coverImageAt`, `lib/windows_thumbnail.dart`:
+  covers taken out of music files are often 3000 pixels wide, and were decoded whole to show a
+  thumbnail (0.5 s of processor at every start on the author's library, the same again for the
+  Artists page). A JPEG copy of 768 pixels is made once, in the background, in
+  `%LOCALAPPDATA%\Danon\Cache\covers-small`, and used for covers shown up to 512 pixels wide.
+  Colour profiles are applied; transparent or turned pictures are left alone. Windows only.
+- `lib/playback_artwork.dart`, `lib/mcp/playback_artwork.dart`: the cover given to Windows' media
+  controls and to notifications was read back from the graphics card when it was big, at start
+  and on every track change. That crashed now and then (`rx::PackPixels` in ANGLE). It now comes
+  from the small copy, or is made on the processor.
+- `windows/runner/flutter_window.cpp` `GestureTimerProc`: the Flutter engine follows trackpad
+  gestures with a timer that fires 64 times a second for as long as the program runs, also
+  minimised. It is stopped when no gesture is going on; the touch that begins one starts it.
+
+## Added: missing files are shown
+
+Upstream only says so when a track is played.
+
+- `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: a liked song or a song of a
+  playlist whose file is not in the library stays in its place, as a song that cannot be played
+  (upstream's own look for those), with "Not in the library" where its album would be.
+- `lib/quality/ui/quality_badge.dart`: "Missing" instead of the quality, for a file that was not
+  there when it was needed or on a drive that is unplugged (`AppState.isMissing`).
+- `lib/state.dart` `_findFoldersAgain`: when the window is used again and the drive is back, its
+  songs are read again by themselves.
+- Settings > Backup lists the missing files and where they were.
+
+## Added: French for what Danon adds
+
+Upstream speaks 17 languages; what this fork adds was in English only. It now follows the
+language of the app in French, and stays in English in the others.
+
+- `lib/l10n/danon.dart`, `lib/l10n/danon_fr.dart` (new): the words, looked up when they are
+  shown. They are apart from upstream's `.arb` files, which change at every version, and in
+  pure Dart: the code that writes backups or installs updates is not touched and its log
+  stays in English. `lib/l10n/l10n.dart`: one line tells them the language.
+- `assets/changelog.json`: a `fr` object next to the English texts. The text of a GitHub
+  release has both languages and the update notice shows the right one.
+- `test/l10n/danon_l10n_checks.dart`, `tool/l10n_check.dart`: read the code and fail when a
+  text has no French, or French no text.
+
+To add a text: write it in English as `tr('...')`, then add its French to `danon_fr.dart`.
 
 ## Added: audio quality analysis
 
@@ -94,8 +148,7 @@ remembered by the id made from their tags.
   writes, a `.bak` refreshed at most every six hours, an unreadable file set aside as
   `.corrupt-<date>`, nothing changed when saving fails. A track is kept by path and size.
 - `lib/music/local/local_source.dart`: the like and playlist operations. Liked songs also show
-  up as a fixed "Liked Songs" playlist. Files that are away (disconnected drive) keep their
-  places and are only left out of what is shown.
+  up as a fixed "Liked Songs" playlist. Files that are away keep their places.
 - `lib/state.dart`: loads the likes at startup and refreshes the pages after changes.
 - Backup, restore and moved files carry and follow them (below). Nothing leaves the computer.
 - `test/local_lists/`, `tool/local_lists_check.dart`.
@@ -124,6 +177,16 @@ replaced, and a way to find music again after it was moved. Nothing leaves the c
 - `test/backup/`, `tool/backup_check.dart`: round trips on a fake library (accents, emoji,
   4+ GB through zip64 checked by hand), hostile and damaged archives, rollback, relink.
   `test/pages/pages_smoke_test.dart`: the two Danon settings tabs open.
+
+Restoring gives no rights (since 3.2.2, `lib/backup/restore.dart`). A backup file could carry a
+plugin together with settings that allowed it to start programs, or point an installed plugin's
+updates somewhere else. Now:
+
+- plugins and their data are only restored after a question that names them and what they ask for;
+- restored plugins never come with the right to start programs or to update by themselves;
+- a backup without plugins leaves every plugin setting of this computer alone;
+- the MCP server's settings and the cache folder (whose contents "Clear cache" deletes) are always
+  this computer's own. `checkRestoredRights` in `test/backup/backup_checks.dart` covers all of it.
 
 ## Added: What's New and the update notice
 
@@ -256,6 +319,69 @@ renderer does not avoid it (1 crash in 120 starts).
 When 3.50.2 is out: set `FLUTTER_VERSION` in `.github/workflows/build-windows.yml`, build,
 repeat the starts; the processor-side cover colours could then give way to upstream's again.
 
+## Fixed: settings lost after a crash
+
+`lib/settings_file.dart` (new): `prefs.json` was emptied and written again in place, and an unreadable one
+was taken for an empty one, so a write cut short cost every setting at the next change. Files are now
+replaced in one move, the last good `prefs.json` is kept as `prefs.json.bak`, and a file that cannot be
+read is never written over. Also used for plugin settings (without a copy: they can be passwords), the
+search history and two small switches. Checks: `test/settings_file_checks.dart`.
+
+## Fixed: links that could start a program
+
+`lib/system.dart`: `openExternal` gave anything to Windows' `explorer`, which starts a program when given
+its path. A plugin's settings link (`link` in `plugin.json`) or a music folder from a restored backup could
+therefore run one with a click. Only web addresses and existing folders are opened now, and a settings link that is not a
+web address is not shown (`lib/pages/plugin_settings.dart`). Web addresses no longer go through `explorer`
+either: it opens the Documents folder when one holds a `=` (the Find Plugins button) and cuts it at a comma.
+`host.openURL` (`lib/plugin/runtime.dart`) uses the same code. Test: `test/system_test.dart`.
+
+## Fixed: silent updates of plugins that may run programs
+
+`lib/state.dart` (`_autoUpdatePlugins`): a plugin with both "Run local programs" and "Update Automatically" on
+got any new version that asked for no new permission, with the right to run programs. It now waits on the
+Plugins page like the versions that ask for more. Its settings say so (`lib/pages/plugin_settings.dart`); the
+choice comes back when the right is taken away. Test: `test/plugin/auto_update_test.dart`.
+
+## Fixed: MCP server open to every program
+
+- `lib/state.dart`: "Require Bearer Token" is on, with a token, as long as MCP was never set up. A saved
+  choice is kept.
+- `lib/mcp/mcp_server.dart`: an empty token lets nobody in instead of everybody, and a request over 4 MB is
+  refused instead of being kept in memory whole (a 300 MB one doubled the app's memory).
+- Tests in `test/mcp/mcp_server_test.dart`.
+
+## Fixed: plugins installed from somewhere else
+
+`lib/plugin/installer.dart`:
+
+- The folder in a GitHub link (`.../tree/main/<folder>`) could hold an encoded `..\`, drive or network share. The
+  install dialog then showed the trusted repository for a plugin taken from there, and installing it moved
+  that folder into the plugin directory. It now has to be inside the downloaded repository.
+- Plain `http://` links and redirects are refused, except from this computer.
+- Tests in `test/plugin/installer_test.dart`.
+
+## Fixed: music stopping on a missing file
+
+- `lib/state.dart` (`_passOver`): a local file that is gone stopped the music. The nearest track that can be
+  played goes on instead, forwards or backwards. With none left, it stops and keeps its place, as before.
+- A damaged file left the player "playing" at 0:00 for ever: `_checkReadable` passes it over too.
+- A missing next track was looked for, and written to the log, at every position update.
+- `lib/music/local/local_source.dart`: looking for a file no longer freezes the window on a dead network drive.
+- Tests in `test/app/gapless_test.dart`. Tracks of plugins behave as before.
+
+## Changed: the volume only updates its button
+
+`AppState.heard` (`lib/state.dart`): a volume change notified the whole app, while the wheel or the bar sends
+dozens a second. It has its own notifier now, like the playback position, listened to by `VolumeSeg`
+(`lib/shell.dart`) and, on Linux, by `lib/media_session.dart`. Measured on two pages, alternating both versions:
+about 1.3 ms of processor less per change, out of 4 to 7 ms. The rest is drawing the window. Test: `test/app/volume_test.dart`.
+
+## Changed: the build only uses known code
+
+`.github/workflows/build-windows.yml`: the actions are pinned to a commit instead of a tag that can be moved,
+and the build stops when a package does not match its fingerprint in `pubspec.lock`.
+
 ## Fixed: WAV titles and lengths
 
 The tag library (`audio_metadata_reader` 1.8.1) reads the text of a WAV's `LIST/INFO` chunk
@@ -268,10 +394,32 @@ larger than the file, as in WAVs written to a pipe (length 0:00).
 - `lib/music/local/local_source.dart`: uses it for `.wav` files (a readable ID3 value still
   comes first) and `.aiff` files. A cached one with no length or with garbled text is read
   again at the next scan.
-- Not corrected (rare): MP3 ID3v2 text stored as UTF-16 big-endian comes out garbled from the
-  same library.
 - `lib/state.dart`: songs of a saved queue that carry those wrong values take the library's.
 - `test/local_wav/`, `tool/wav_tags_check.dart`.
+
+## Fixed: songs that lost all their tags
+
+The same library gives up on a whole file for one odd field: an empty track number, a "CD1" or a
+comment without "=" in a FLAC or Ogg cost the song its title, artist, album, cover and length. It
+does not read ID3v2.2 tags (old iTunes MP3s), big-endian UTF-16, nor a FLAC that starts with an
+ID3 tag.
+
+- `lib/music/local/file_tags.dart` (new): a second reader, ported from the author's former app, that
+  leaves out what is odd and keeps the rest. Only used for the files the library fails on or
+  misreads: the others are read as before.
+- `lib/music/local/local_source.dart`: uses it for tags and for lyrics (also those in `TXXX`,
+  `SYNCEDLYRICS` and `UNSYNCEDLYRICS`). A `.lrc` file that is not UTF-8 is read when it looks like
+  Western text.
+- `lib/music/local/local_index.dart`: songs that seemed to have no tags are read again once.
+- `test/local_tags/`, `tool/file_tags_check.dart`.
+
+## Changed: searches of local songs
+
+`lib/plain_text.dart` (new), `lib/music/local/local_source.dart`, `lib/pages/playlist.dart`: accents and
+styled letters do not matter, and after the songs upstream finds come those that have every word typed
+somewhere in their title, artists and album. Comparing texts (`fold`) is about ten times faster. Test:
+`test/plain_text_test.dart`. `lib/pages/search_results.dart`: a few results start at the top of the page
+instead of its middle.
 
 ## Lighter (Windows)
 

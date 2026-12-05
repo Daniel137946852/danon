@@ -22,7 +22,8 @@ int _ms(Match m) {
 
 /// Parses an LRC text into timestamp order, keeping file order for equal times.
 List<LyricLine> parseLrc(String lrc) {
-  final rows = lrc.split(RegExp(r'\r?\n'));
+  // FORK CHANGE: lines of lyrics in tags often end with \r alone.
+  final rows = lrc.split(RegExp(r'\r\n?|\n'));
   var offset = 0;
   for (final row in rows.reversed) {
     final off = _offset.firstMatch(row.trimLeft());

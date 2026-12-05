@@ -16,6 +16,7 @@ import '../l10n/l10n.dart';
 import '../music/models.dart';
 import '../net/proxy.dart';
 import '../music/source.dart';
+import '../settings_file.dart';
 import '../version.dart';
 import 'locale.dart';
 import 'manifest.dart';
@@ -572,9 +573,8 @@ class PluginSource extends Source {
   Future<void> setSetting(String key, String value) async {
     _settings[key] = value;
     _to.send(['setting', key, value]);
-    await Directory(dataDir).create(recursive: true);
-    await File(p.join(dataDir, 'settings.json'))
-        .writeAsString(jsonEncode(_settings));
+    // FORK CHANGE: in one go, and no copy: these can be passwords.
+    writeWhole(p.join(dataDir, 'settings.json'), jsonEncode(_settings));
   }
 
   @override

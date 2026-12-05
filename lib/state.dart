@@ -11,12 +11,13 @@ import 'package:path/path.dart' as p;
 import 'analytics.dart';
 import 'cover_color.dart';
 import 'data.dart';
+import 'l10n/danon.dart';
 import 'l10n/l10n.dart';
 import 'library_pagination.dart';
 import 'local_lists/store.dart';
 import 'music/local/local_index.dart';
 import 'music/local/local_source.dart';
-import 'music/local/wav_tags.dart';
+import 'music/local/file_tags.dart';
 import 'music/lrc.dart' as lrc;
 import 'cache/audio_cache.dart';
 import 'cache/image_cache.dart';
@@ -42,6 +43,7 @@ import 'plugin/plugin_source.dart';
 import 'plugin/ui_controller.dart';
 import 'shortcut_config.dart';
 import 'sort_order.dart';
+import 'settings_file.dart';
 import 'system.dart';
 import 'theme.dart';
 import 'ui.dart' show showToast;
@@ -642,7 +644,7 @@ class AppState extends ChangeNotifier {
     _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
     _dropLocalPlaylists(); // FORK CHANGE: they show the files that are there now
-    _repairQueuedWavs(src); // FORK CHANGE
+    _repairQueue(src); // FORK CHANGE
     final current = track;
     final ref = current.ref;
     if (ref != null &&
@@ -813,6 +815,8 @@ class AppState extends ChangeNotifier {
       for (final s in plugins) {
         s.setLanguage(tag);
       }
+      // FORK CHANGE: the local "Liked Songs" playlist is named in the new language
+      _playlistChanged('local', LocalSource.likedPlaylistId);
       _scheduleRefresh(Duration.zero);
       _notifySoon();
     };
@@ -1111,6 +1115,7 @@ class AppState extends ChangeNotifier {
 
   /// Installs available updates for plugins with auto update on. Left for the user to update by hand:
   /// versions asking for new permissions, ones needing a newer app, and the plugin of the song playing right now.
+  /// FORK CHANGE: also plugins allowed to run local programs, whose new version would run them without being seen.
   Future<void> _autoUpdatePlugins() async {
     if (_autoUpdating) return;
     _autoUpdating = true;
@@ -1119,6 +1124,7 @@ class AppState extends ChangeNotifier {
         final origin = pluginUpdateOrigin(id);
         final current = _manifestOf(id);
         if (!pluginUpdates.containsKey(id) || origin == null) continue;
+        if (allowPrograms.contains(id)) continue;
         if (current == null || (playing && track.ref?.source == id)) continue;
         PluginPackage? pkg;
         try {
@@ -1483,20 +1489,12 @@ class AppState extends ChangeNotifier {
 
   static String _prefsPath() => p.join(supportDir(), 'prefs.json');
 
-  static Map<String, Object?> _prefs() {
-    try {
-      final v = jsonDecode(File(_prefsPath()).readAsStringSync());
-      return v is Map<String, Object?> ? v : const {};
-    } catch (_) {
-      return const {};
-    }
-  }
+  // FORK CHANGE: a damaged file no longer costs every setting, see settings_file.dart.
+  static Map<String, Object?> _prefs() => loadSettings(_prefsPath());
 
   static void _savePrefs(Map<String, Object?> change) {
     try {
-      final f = File(_prefsPath());
-      f.parent.createSync(recursive: true);
-      f.writeAsStringSync(jsonEncode({..._prefs(), ...change}));
+      saveSettings(_prefsPath(), change);
     } on FileSystemException catch (e) {
       debugPrint('prefs: $e');
     }
@@ -1908,7 +1906,39 @@ class AppState extends ChangeNotifier {
   }
 
   /// The window came to the front.
-  void onAppResume() => _refreshLibraryIfShown();
+  void onAppResume() {
+    _refreshLibraryIfShown();
+    _findFoldersAgain().ignore(); // FORK CHANGE
+  }
+
+  /// FORK CHANGE: whether the file of a local [track] is missing, as far as is known: it was not
+  /// there when it was needed, or its folder could not be read (an unplugged drive).
+  bool isMissing(m.Track track) =>
+      track.source == 'local' &&
+      ((local?.gone.contains(track.id) ?? false) ||
+          unreadableFolders.any((f) => p.isWithin(f, track.id)));
+
+  bool _findingFolders = false;
+
+  /// FORK CHANGE: a music folder that could not be read can be again (its drive was plugged back
+  /// in): its songs are ready without asking for a scan.
+  Future<void> _findFoldersAgain() async {
+    if (_findingFolders || scanning || unreadableFolders.isEmpty) return;
+    _findingFolders = true;
+    try {
+      for (final f in unreadableFolders) {
+        try {
+          await Directory(f).list().isEmpty;
+        } on FileSystemException {
+          continue;
+        }
+        await loadLibrary();
+        break;
+      }
+    } finally {
+      _findingFolders = false;
+    }
+  }
 
   /// Reloads the current source's library.
   void reloadLibrary() {
@@ -2421,9 +2451,8 @@ class AppState extends ChangeNotifier {
 
   void _saveSearchHistory() {
     try {
-      final f = File(_historyPath());
-      f.parent.createSync(recursive: true);
-      f.writeAsStringSync(
+      writeWhole(
+        _historyPath(),
         jsonEncode({
           'queries': searchQueries,
           'hits': [for (final h in searchHits) h.toJson()],
@@ -2544,16 +2573,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a WAV or AIFF file's
-  /// title read wrongly, and no length: those songs take what the library says now.
-  void _repairQueuedWavs(LocalSource src) {
-    bool wrong(Track t) {
-      final ref = t.ref;
-      if (ref == null || ref.source != src.id) return false;
-      final type = audioTypes[p.extension(ref.id).toLowerCase()];
-      return (type == 'wav' || type == 'aiff') &&
-          (t.seconds == 0 || [t.title, t.artist, t.album].any(looksGarbled));
-    }
+  /// FORK CHANGE (Danon): a queue saved by an earlier version can hold a local file's title read
+  /// wrongly, or no length: those songs take what the library says now.
+  void _repairQueue(LocalSource src) {
+    bool wrong(Track t) =>
+        t.ref?.source == src.id &&
+        (t.seconds == 0 || [t.title, t.artist, t.album].any(looksMisread));
 
     if (!queue.any(wrong)) return;
     final entries = {for (final e in src.entries) e.path: e};
@@ -2725,6 +2750,10 @@ class AppState extends ChangeNotifier {
     1.0,
   );
   bool muted = _prefs()['muted'] == true;
+
+  /// FORK CHANGE: [effectiveVolume] for the widgets that show it, separate like [pos]: the wheel
+  /// and the bar change it dozens of times a second, and upstream updated every page each time.
+  late final ValueNotifier<double> heard = ValueNotifier(effectiveVolume);
   Timer? _volumeSave;
 
   /// Changes constantly while dragging the volume bar; written to disk half a second after it stops.
@@ -2751,6 +2780,8 @@ class AppState extends ChangeNotifier {
 
   /// Which song is currently loaded in the engine (Track.key).
   String? _loadedKey;
+  bool _skipUnavailableOnLoad = true;
+  int _unavailableLoadFailures = 0;
 
   /// Which song the engine has actually opened. After switching songs and before the new one opens, it's still the old song (or empty),
   /// so the old song's progress and "finished" must not be credited to the new one.
@@ -2926,7 +2957,10 @@ class AppState extends ChangeNotifier {
       _next(play: true, completed: true);
     };
     e.onAdvanced = _onAdvanced;
-    e.onError = (msg) => showToast(L.toastPlaybackError(msg));
+    e.onError = (msg) {
+      showToast(L.toastPlaybackError(msg));
+      _checkReadable().ignore();
+    };
     e.setVolume(effectiveVolume);
     e.setEq(eq);
     return e;
@@ -3291,6 +3325,11 @@ class AppState extends ChangeNotifier {
       await _eng.queueNext(s, key: t.key, rg: rg, gainDb: streamGainDb(s, rg));
       _armedSig = sig;
       _armedStream = s;
+    } on SourceError {
+      // FORK CHANGE: a missing file, dealt with when its turn comes. Upstream tried again and
+      // wrote to the log at every position update.
+      _armMissSig = sig;
+      _armMissAt = DateTime.now();
     } catch (e) {
       debugPrint('gapless: $e');
     }
@@ -3595,6 +3634,10 @@ class AppState extends ChangeNotifier {
         gainDb: streamGainDb(s, rg),
       );
       if (_loadedKey == t.key) {
+        // The load settled: the direct-selection suppression was for this one
+        // load, so skipping is armed again for whatever plays next.
+        _skipUnavailableOnLoad = true;
+        _unavailableLoadFailures = 0;
         _engineKey = t.key;
         _engineStream = s;
         // The duration event can arrive before open finishes.
@@ -3618,9 +3661,23 @@ class AppState extends ChangeNotifier {
       }
     } on SourceError catch (e) {
       if (_loadedKey != t.key) return;
+      // The direct-selection suppression covers one load only: it is consumed
+      // when that load settles, so natural playback after it skips again.
+      final skipLoad = _skipUnavailableOnLoad;
+      _skipUnavailableOnLoad = true;
+      final reason = e.reason.isEmpty
+          ? L.toastCannotPlayTrack(t.title)
+          : e.reason;
+      if (e.kind == SourceErrorKind.unavailable && skipLoad && playing) {
+        // FORK CHANGE: local files have their own way, see [_passOver]
+        if (ref.source == 'local') return _passOver(t, reason);
+        _loadedKey = null;
+        _skipUnavailable(reason);
+        return;
+      }
       _loadedKey = null;
       playing = false;
-      showToast(e.reason.isEmpty ? L.toastCannotPlayTrack(t.title) : e.reason);
+      showToast(reason);
       notifyListeners();
     } catch (e) {
       // Unexpected errors like the engine failing to open: drop this song too. Otherwise _loadedKey would stay on it,
@@ -3632,6 +3689,64 @@ class AppState extends ChangeNotifier {
       showToast(L.toastCannotPlayTrack(t.title));
       notifyListeners();
     }
+  }
+
+  /// FORK CHANGE: local files mpv could not read, left out by [_passOver].
+  final _damaged = <String>{};
+
+  /// FORK CHANGE: [t], a local file (gone or damaged), cannot be played: goes on with the nearest
+  /// track that can be, in the direction the person was going. Stops, with [message], when there
+  /// is none: a whole drive may be unplugged, and the place in the queue is kept.
+  Future<void> _passOver(Track t, String message) async {
+    final back = skippedBack;
+    final giveUp = DateTime.now().add(const Duration(seconds: 5));
+    var at = -1;
+    if (t.ref?.source == 'local') {
+      for (var n = 1; playing && n < queue.length && DateTime.now().isBefore(giveUp); n++) {
+        var i = back ? index - n : index + n;
+        if (i >= queue.length && repeatMode != LoopMode.off) i -= queue.length;
+        if (i < 0 || i >= queue.length) break;
+        final ref = queue[i].ref;
+        if (ref == null || _damaged.contains(queue[i].key)) continue;
+        if (ref.source == 'local') {
+          try {
+            await sources.stream(ref);
+          } on SourceError {
+            continue;
+          }
+        }
+        at = i;
+        break;
+      }
+    }
+    // Something else was chosen meanwhile
+    if (_loadedKey != t.key) return;
+    _loadedKey = null;
+    if (at < 0 || at >= queue.length || !playing) {
+      playing = false;
+      showToast(message);
+      notifyListeners();
+      return;
+    }
+    showToast(L.toastCannotPlayTrack(t.title));
+    index = at;
+    position = 0;
+    _cameBackTo = back ? track.key : null;
+    _playerStructureChanged();
+    notifyListeners();
+    await _sync();
+  }
+
+  /// FORK CHANGE: after an error, mpv says nothing more about a file it can't read, and the app
+  /// would wait on it forever: no length and no progress a second later means it gave up.
+  Future<void> _checkReadable() async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (_disposed || !playing || !_engineOnTrack || position > 0) return;
+    final t = track;
+    if (t.ref?.source != 'local') return;
+    if (await _eng.readDuration() > Duration.zero || _loadedKey != t.key) return;
+    _damaged.add(t.key);
+    await _passOver(t, L.toastCannotPlayTrack(t.title));
   }
 
   void togglePlay() {
@@ -3696,8 +3811,38 @@ class AppState extends ChangeNotifier {
     _sync();
   }
 
+  /// The current song's stream failed with `unavailable` while the user meant
+  /// to listen: notify, then move on as "next" does. The skip goes through
+  /// [_next] so shuffle order, repeat and the station stall/top-up flow behave
+  /// exactly as if the user pressed next. Stops instead when the failure count
+  /// covers the whole queue: with repeat-all that's a full pass where nothing
+  /// played, and a single-track queue (or repeat-one on one song) would only
+  /// fail the same song again.
+  void _skipUnavailable(String reason) {
+    showToast(reason);
+    _unavailableLoadFailures++;
+    // At the end with repeat off a plain queue is done, but a station asks
+    // its source for the next batch instead, so that case goes through _next.
+    final atEnd =
+        index + 1 >= queue.length &&
+        repeatMode == LoopMode.off &&
+        station == null;
+    if (atEnd || _unavailableLoadFailures >= queue.length) {
+      playing = false;
+      notifyListeners();
+      return;
+    }
+    _next(play: true);
+  }
+
   /// Next track. With [play] false it only moves to it without playing (for the sleep timer).
-  void next({bool play = true}) => _next(play: play);
+  void next({bool play = true}) {
+    // User-initiated navigation re-arms skipping and forgives the failure chain;
+    // [_next] itself must not reset these or a skip chain would never terminate.
+    _skipUnavailableOnLoad = true;
+    _unavailableLoadFailures = 0;
+    _next(play: play);
+  }
 
   void _next({required bool play, bool completed = false}) {
     if (queue.isEmpty) return;
@@ -3737,6 +3882,8 @@ class AppState extends ChangeNotifier {
 
   void prev({bool play = true}) {
     if (queue.isEmpty) return;
+    _skipUnavailableOnLoad = true;
+    _unavailableLoadFailures = 0;
     // Pressing prev while paused in the app also starts playing right away;
     // MPRIS passes play=false because its Previous method preserves paused state.
     if (position > 3 || index == 0) {
@@ -3763,6 +3910,8 @@ class AppState extends ChangeNotifier {
   /// Plays a song: jumps to it if it's in the queue, otherwise inserts it after the current one.
   void playTrack(Track t) {
     checkLiked([t]);
+    _skipUnavailableOnLoad = false;
+    _unavailableLoadFailures = 0;
     final i = queue.indexWhere((q) => q.key == t.key);
     if (i >= 0) {
       index = i;
@@ -3807,6 +3956,8 @@ class AppState extends ChangeNotifier {
     bool? shuffled,
   }) {
     if (ts.isEmpty) return;
+    _skipUnavailableOnLoad = true;
+    _unavailableLoadFailures = 0;
     queueFrom = from;
     _queueName = name;
     queue = List.of(ts);
@@ -3833,6 +3984,8 @@ class AppState extends ChangeNotifier {
 
   void playQueueAt(int i) {
     if (queue.isEmpty) return;
+    _skipUnavailableOnLoad = false;
+    _unavailableLoadFailures = 0;
     final previous = index;
     index = i.clamp(0, queue.length - 1);
     position = 0;
@@ -3893,6 +4046,8 @@ class AppState extends ChangeNotifier {
     if (removingCurrent) {
       position = 0;
       _restartLoadedTrack();
+      _skipUnavailableOnLoad = true;
+      _unavailableLoadFailures = 0;
     }
     _playerStructureChanged();
     notifyListeners();
@@ -4650,7 +4805,7 @@ class AppState extends ChangeNotifier {
     muted = volume == 0;
     _engine?.setVolume(effectiveVolume);
     _saveVolumeSoon();
-    notifyListeners();
+    heard.value = effectiveVolume;
   }
 
   /// Changes volume by [d] (0–1); unmutes first if muted.
@@ -4666,7 +4821,7 @@ class AppState extends ChangeNotifier {
     muted = !muted;
     _engine?.setVolume(effectiveVolume);
     _saveVolumeSoon();
-    notifyListeners();
+    heard.value = effectiveVolume;
   }
 
   // ───── Lyrics ─────
@@ -5206,7 +5361,7 @@ class AppState extends ChangeNotifier {
       } on ListsException catch (e) {
         set(!on);
         notifyListeners();
-        showToast(e.message);
+        showToast(trMessage(e.message));
         return;
       }
     }
@@ -5214,7 +5369,11 @@ class AppState extends ChangeNotifier {
   }
 
   // ───── MCP Server ─────
-  McpConfig mcpConfig = McpConfig.fromJson(_prefs()['mcp']);
+  // FORK CHANGE: as long as it was never set up, it asks for a token (upstream lets in any
+  // program of this computer, and any plugin with network access).
+  McpConfig mcpConfig = McpConfig.fromJson(
+    _prefs()['mcp'] ?? {'requireAuth': true, 'token': McpConfig.generateToken()},
+  );
   late final McpServer mcp = McpServer(this, onStatusChanged: notifyListeners);
 
   Future<void> startMcpIfEnabled() async {
@@ -5271,6 +5430,7 @@ class AppState extends ChangeNotifier {
     cache.dispose();
     sources.closeAll();
     pos.dispose();
+    heard.dispose();
     _playerSave?.cancel();
     super.dispose();
   }

@@ -5,6 +5,7 @@
 
 import 'package:flutter/widgets.dart';
 
+import '../../l10n/danon.dart';
 import '../../pages/settings.dart';
 import '../../state.dart';
 import '../../theme.dart';
@@ -18,6 +19,7 @@ class WhatsNewCluster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
+    Localizations.maybeLocaleOf(context); // built again when the language changes
     final s = WhatsNewService.instance;
     final u = Updater.instance;
     return ListenableBuilder(
@@ -29,10 +31,10 @@ class WhatsNewCluster extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (newer != null) ...[
-              _Pill(label: 'Update $newer', onTap: open, highlight: true),
+              _Pill(label: tr('Update {0}', [newer]), onTap: open, highlight: true),
               const SizedBox(width: 8),
             ],
-            _Pill(label: "What's New", onTap: open, dot: s.unread),
+            _Pill(label: tr("What's New"), onTap: open, dot: s.unread),
           ],
         );
       },

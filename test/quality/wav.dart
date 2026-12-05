@@ -1,7 +1,5 @@
-// Danon: audio quality analysis. Pure Dart (no Flutter imports).
-//
-// Exact WAV decoding (integer and float PCM) and a small integer WAV writer used
-// by tests. Ported from Sillon's engine.js (`decodeWAV`, `encodeWAVInt`).
+// Exact WAV decoding (integer and float PCM) and a small integer WAV writer, for the tests of
+// the audio quality analysis. Ported from Sillon's engine.js (`decodeWAV`, `encodeWAVInt`).
 
 import 'dart:typed_data';
 
@@ -101,7 +99,7 @@ PcmAudio decodeWav(Uint8List bytes, {int maxChannels = 2}) {
 }
 
 /// Writes integer PCM (16 or 24 bits) as a WAV file. [ints] holds one list per
-/// channel. Used by tests.
+/// channel.
 Uint8List encodeWavInt(List<Int32List> ints, int sampleRate, int bits) {
   if (bits != 16 && bits != 24) {
     throw ArgumentError.value(bits, 'bits', 'Only 16 and 24 are supported');

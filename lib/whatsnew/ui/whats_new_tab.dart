@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../l10n/danon.dart';
 import '../../l10n/l10n.dart';
 import '../../quality/ui/quality_badge.dart';
 import '../../quality/ui/quality_visuals.dart';
@@ -56,10 +57,10 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
             _updates(l, u),
             const SizedBox(height: 28),
             if (!s.loaded)
-              tx('Loading…', 14, w: w500, c: P.muted)
+              tx(tr('Loading…'), 14, w: w500, c: P.muted)
             else if (s.releases.isEmpty)
               tx(
-                'The release notes could not be read.',
+                tr('The release notes could not be read.'),
                 14,
                 w: w500,
                 c: P.muted,
@@ -72,7 +73,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
               ],
             const SizedBox(height: 4),
             tx(
-              'Danon $appVersion · based on YesPlayMusic (GPL-3.0)',
+              tr('Danon {0} · based on YesPlayMusic (GPL-3.0)', [appVersion]),
               12,
               w: w500,
               c: P.faint,
@@ -98,7 +99,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        tx('Updates', 20, w: w700, f: F.semi),
+        tx(tr('Updates'), 20, w: w700, f: F.semi),
         const SizedBox(height: 10),
         Container(
           width: double.infinity,
@@ -124,21 +125,23 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                           tx(
                             newer == null
                                 ? 'Danon $appVersion'
-                                : 'Danon $newer is available',
+                                : tr('Danon {0} is available', [newer]),
                             15,
                             w: w700,
                           ),
                           const SizedBox(height: 4),
                           tx(
                             [
-                              if (newer != null) 'You have $appVersion.',
+                              if (newer != null) tr('You have {0}.', [appVersion]),
                               if (newer != null && published.isNotEmpty)
-                                'Published $published.',
+                                tr('Published {0}.', [published]),
                               if (newer == null && status.isNotEmpty) status,
                               if (newer == null && status.isEmpty)
                                 u.autoCheck
-                                    ? 'Danon looks for a newer version once a day. Nothing is downloaded until you ask for it.'
-                                    : 'Automatic checks are off (Settings → About).',
+                                    ? tr(
+                                        'Danon looks for a newer version once a day. Nothing is downloaded until you ask for it.',
+                                      )
+                                    : tr('Automatic checks are off (Settings → About).'),
                             ].join(' '),
                             12,
                             w: w500,
@@ -151,10 +154,10 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                     ),
                     const SizedBox(width: 16),
                     if (oneClick) ...[
-                      Btn(label: 'Release page', onTap: u.openDownload),
+                      Btn(label: tr('Release page'), onTap: u.openDownload),
                       const SizedBox(width: 10),
                       Btn(
-                        label: self.phase == UpdatePhase.failed ? 'Try again' : 'Update now',
+                        label: self.phase == UpdatePhase.failed ? tr('Try again') : tr('Update now'),
                         icon: 'download',
                         kind: BtnKind.primary,
                         enabled: !self.busy,
@@ -186,12 +189,21 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: tx(
                       oneClick
-                          ? 'Update now downloads Danon $newer from GitHub (${_megabytes(package.size)}), '
-                                'checks it against its published SHA-256, replaces the program files and restarts Danon. '
-                                'Your library, settings and analyses stay where they are.'
-                          : '${self.blocked ?? 'This release cannot be installed from inside the app.'} '
+                          ? tr(
+                              'Update now downloads Danon {0} from GitHub ({1}), '
+                              'checks it against its published SHA-256, replaces the program files and restarts Danon. '
+                              'Your library, settings and analyses stay where they are.',
+                              [newer, _megabytes(package.size)],
+                            )
+                          : [
+                              self.blocked == null
+                                  ? tr('This release cannot be installed from inside the app.')
+                                  : trMessage(self.blocked!),
+                              tr(
                                 'To update: download the new version, close Danon, and unzip it over the old one '
                                 '(or anywhere). Your library, settings and analyses stay where they are.',
+                              ),
+                            ].join(' '),
                       12,
                       w: w500,
                       c: P.muted,
@@ -208,7 +220,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                       constraints: const BoxConstraints(maxHeight: 240),
                       child: SingleChildScrollView(
                         child: tx(
-                          plainNotes(u.latestNotes),
+                          plainNotes(notesIn(uiLanguage, u.latestNotes)),
                           12,
                           w: w500,
                           c: P.muted,
@@ -227,16 +239,20 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
     );
   }
 
-  static String _megabytes(int bytes) => '${(bytes / (1 << 20)).toStringAsFixed(1)} MB';
+  static String _megabytes(int bytes) => trNumber('${(bytes / (1 << 20)).toStringAsFixed(1)} MB');
 
   /// What the one-click update is doing, or why it stopped.
   Widget _updating(SelfUpdate self) {
     final failed = self.phase == UpdatePhase.failed;
     final text = switch (self.phase) {
-      UpdatePhase.downloading => 'Downloading: ${_megabytes(self.received)} of ${_megabytes(self.total)}',
-      UpdatePhase.installing => 'Checking and installing…',
-      UpdatePhase.restarting => 'Restarting Danon…',
-      UpdatePhase.failed => self.error ?? 'The update failed.',
+      UpdatePhase.downloading => tr('Downloading: {0} of {1}', [
+        _megabytes(self.received),
+        _megabytes(self.total),
+      ]),
+      UpdatePhase.installing => tr('Checking and installing…'),
+      UpdatePhase.restarting => tr('Restarting Danon…'),
+      UpdatePhase.failed =>
+        self.error == null ? tr('The update failed.') : trMessage(self.error!),
       UpdatePhase.idle => '',
     };
     return Padding(
@@ -273,7 +289,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
           ),
           if (self.phase == UpdatePhase.downloading) ...[
             const SizedBox(width: 16),
-            Btn(label: 'Cancel', size: BtnSize.s, onTap: self.cancel),
+            Btn(label: tr('Cancel'), size: BtnSize.s, onTap: self.cancel),
           ],
         ],
       ),
@@ -299,10 +315,10 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
         children: [
           Row(
             children: [
-              tx('Version ${r.version}', 18, w: w700, f: F.semi),
+              tx(tr('Version {0}', [r.version]), 18, w: w700, f: F.semi),
               if (installed) ...[
                 const SizedBox(width: 10),
-                QualityPill(label: 'Installed', color: accent),
+                QualityPill(label: tr('Installed'), color: accent),
               ],
               const Spacer(),
               if (r.date.isNotEmpty) tx(r.date, 12, w: w500, c: P.faint, tnum: true),
@@ -317,7 +333,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: squircle(14, color: warn.withValues(alpha: 0.14)),
               child: tx(
-                'Action required: ${r.action}',
+                tr('Action required: {0}', [r.action]),
                 13,
                 w: w600,
                 c: warn,
@@ -326,9 +342,9 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
               ),
             ),
           ],
-          _list('New', r.added),
-          _list('Changed', r.changed),
-          _list('Fixed', r.fixed),
+          _list(tr('New'), r.added),
+          _list(tr('Changed'), r.changed),
+          _list(tr('Fixed'), r.fixed),
           if (jumps.isNotEmpty) ...[
             const SizedBox(height: 18),
             Wrap(
@@ -336,10 +352,10 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                tx('Jump to', 12, w: w600, c: P.faint),
+                tx(tr('Jump to'), 12, w: w600, c: P.faint),
                 for (final e in jumps.entries)
                   Btn(
-                    label: '${e.value} →',
+                    label: '${tr(e.value)} →',
                     size: BtnSize.s,
                     onTap: () => widget.onJump(e.key),
                   ),

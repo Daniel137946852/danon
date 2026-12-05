@@ -91,6 +91,24 @@ List<String> checkChangelogParsing() {
   final mid = releaseNotesMarkdown(list, '3.9.0');
   r.expect(!mid.contains('###') && !mid.contains('Action'), 'markdown leaves out empty lists and a blank action');
   r.expect(releaseNotesMarkdown(list, '8.0.0') == 'Danon 8.0.0\n', 'markdown for an unknown version is a plain line');
+
+  // in French, and in English where there is none
+  const both = '''
+[{"version": "3.3.0", "summary": "Two things.", "fr": {"summary": "Deux choses."},
+  "new": [{"title": "A", "text": "a", "fr": {"title": "Un", "text": "un"}}, {"title": "B", "text": "b", "fr": 7}]}]
+''';
+  final fr = parseChangelog(both, language: 'fr').single;
+  r.expect(
+    fr.summary == 'Deux choses.' && fr.added.map((e) => '${e.title}=${e.text}').join(',') == 'Un=un,B=b',
+    'the French texts are read (${fr.summary} ${fr.added.map((e) => e.title)})',
+  );
+  r.expect(parseChangelog(both).single.added.first.title == 'A', 'and the English ones by default');
+  final text = releaseText(both, '3.3.0');
+  final french = notesIn('fr', text);
+  r.expect(french == 'Deux choses.\n\n### Nouveau\n- **Un** -- un\n- **B** -- b', 'the French part of a release ($french)');
+  r.expect(notesIn('en', text) == 'Two things.\n\n### New\n- **A** -- a\n- **B** -- b', 'its English part');
+  r.expect(notesIn('de', text) == notesIn('en', text), 'English for another language');
+  r.expect(notesIn('fr', 'Old notes.\n\n### New') == 'Old notes.\n\n### New', 'notes of an older release stay whole');
   return r.errors;
 }
 
@@ -112,7 +130,14 @@ List<String> checkShippedChangelog(Set<String> settingsTabs, {String path = 'ass
   r.expect(current != null && current.summary.length >= 20, 'the app version has a real summary');
   r.expect(current != null && current.items.isNotEmpty, 'the app version lists at least one change');
   r.expect(list.map((e) => e.version).toSet().length == list.length, 'no version appears twice');
-  for (final e in list) {
+  r.expect(releaseText(text, appVersion).length <= maxReleaseNotes, 'the release text is not cut');
+  final french = parseChangelog(text, language: 'fr');
+  for (final (i, e) in list.indexed) {
+    r.expect(french[i].summary != e.summary, 'version ${e.version} has a French summary');
+    for (final (n, it) in e.items.indexed) {
+      final fr = french[i].items.elementAt(n);
+      r.expect(fr.title != it.title && (it.text.isEmpty || fr.text != it.text), 'version ${e.version}: "${it.title}" is in French');
+    }
     r.expect(RegExp(r'^\d+\.\d+\.\d+$').hasMatch(e.version), 'version ${e.version} is x.y.z');
     final d = DateTime.tryParse(e.date);
     r.expect(d != null && isoDay(e.date) == e.date, 'version ${e.version} has a YYYY-MM-DD date (${e.date})');
@@ -171,7 +196,7 @@ List<String> checkLatestRelease() {
   r.expect(parse({'tag_name': '3.3.0', 'draft': true}) == null, 'a draft is ignored');
   r.expect(parse({'tag_name': '3.3.0', 'prerelease': true}) == null, 'a pre-release is ignored');
   r.expect(parse({'tag_name': ''}) == null && parse({'tag_name': 'v'}) == null && parse({}) == null, 'no tag means no release');
-  final long = parse({'tag_name': '3.3.0', 'body': 'x' * 9000});
+  final long = parse({'tag_name': '3.3.0', 'body': 'x' * (maxReleaseNotes + 5000)});
   r.expect(long != null && long.notes.length == maxReleaseNotes + 1 && long.notes.endsWith('…'), 'long notes are cut (${long?.notes.length})');
   r.expect(parse({'tag_name': '3.3.0', 'body': null})?.notes == '', 'no notes is an empty string');
   r.expect(isoDay('2026-12-02T10:00:00Z') == '2026-12-02' && isoDay('') == '' && isoDay('yesterday') == '', 'isoDay');

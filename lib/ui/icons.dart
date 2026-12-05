@@ -72,7 +72,7 @@ class Cover extends StatelessWidget {
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2;
     final px = w == null ? null : (w! * scale * dpr).ceil();
     Widget img = Image(
-      image: ResizeImage.resizeIfNeeded(px, null, coverImage(id)),
+      image: coverImageAt(id, px),
       width: w,
       height: h,
       fit: BoxFit.cover,

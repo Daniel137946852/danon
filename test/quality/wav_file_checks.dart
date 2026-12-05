@@ -10,8 +10,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:yesplaymusic/quality/analysis.dart';
-import 'package:yesplaymusic/quality/wav.dart';
 import 'package:yesplaymusic/quality/wav_file.dart';
+
+import 'wav.dart';
 
 /// Noise with a few clipped passages; [channels] different ones.
 List<Int32List> _signal(int channels, int length, int bits) {

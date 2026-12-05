@@ -4,9 +4,11 @@
 
 import 'package:flutter/widgets.dart';
 
+import '../../l10n/danon.dart';
 import '../../music/local/local_source.dart';
 import '../../theme.dart';
 import '../../ui.dart';
+import '../../ui/settings_blocks.dart';
 import '../service.dart';
 import '../store.dart';
 import '../verdict.dart';
@@ -80,6 +82,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
 
   @override
   Widget build(BuildContext context) {
+    Localizations.maybeLocaleOf(context); // built again when the language changes
     final q = QualityService.instance;
     return ListenableBuilder(
       listenable: q,
@@ -91,51 +94,47 @@ class _QualityLabTabState extends State<QualityLabTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _section(
-                'Audio quality',
-                Column(
-                  children: [
-                    _settingRow(
-                      'Analyze the library in the background',
-                      Toggle(value: q.enabled, onChanged: q.setEnabled),
-                      hint:
-                          'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.',
+              SettingsBlock(
+                tr('Audio quality'),
+                children: [
+                  SettingsRow(
+                    tr('Analyze the library in the background'),
+                    Toggle(value: q.enabled, onChanged: q.setEnabled),
+                    hint: tr(
+                      'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.',
                     ),
-                    if (q.busy || q.issue != null) ...[
-                      Container(height: 1, color: P.line),
-                      _progress(q),
-                    ],
-                    Container(height: 1, color: P.line),
-                    SizedBox(
-                      height: 72,
-                      child: Row(
-                        children: [
+                  ),
+                  if (q.busy || q.issue != null)
+                    _progress(q),
+                  SizedBox(
+                    height: 72,
+                    child: Row(
+                      children: [
+                        Btn(
+                          label: tr('Analyze everything again'),
+                          size: BtnSize.m,
+                          enabled: s.total > 0,
+                          onTap: q.analyzeEverything,
+                        ),
+                        if (s.failed > 0) ...[
+                          const SizedBox(width: 10),
                           Btn(
-                            label: 'Analyze everything again',
+                            label: tr('Retry {0} failed', [s.failed]),
                             size: BtnSize.m,
-                            enabled: s.total > 0,
-                            onTap: q.analyzeEverything,
+                            onTap: q.retryFailed,
                           ),
-                          if (s.failed > 0) ...[
-                            const SizedBox(width: 10),
-                            Btn(
-                              label: 'Retry ${s.failed} failed',
-                              size: BtnSize.m,
-                              onTap: q.retryFailed,
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 28),
-              tx('Your library', 20, w: w700, f: F.semi),
+              tx(tr('Your library'), 20, w: w700, f: F.semi),
               const SizedBox(height: 10),
               if (s.total == 0)
                 tx(
-                  'Add a music folder and its tracks will show up here.',
+                  tr('Add a music folder and its tracks will show up here.'),
                   14,
                   w: w500,
                   c: P.muted,
@@ -146,16 +145,16 @@ class _QualityLabTabState extends State<QualityLabTab> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    _stat('All', s.total, P.ink, _Filter.all),
-                    _stat('Authentic', s.authentic, qualityColor(VerdictLevel.good), _Filter.authentic),
-                    _stat('Lossy', s.lossy, qualityColor(VerdictLevel.ok), _Filter.lossy),
-                    _stat('Fake or re-encoded', s.fake, qualityColor(VerdictLevel.bad), _Filter.fake),
+                    _stat(tr('All'), s.total, P.ink, _Filter.all),
+                    _stat(tr('Authentic'), s.authentic, qualityColor(VerdictLevel.good), _Filter.authentic),
+                    _stat(tr('Lossy'), s.lossy, qualityColor(VerdictLevel.ok), _Filter.lossy),
+                    _stat(tr('Fake or re-encoded'), s.fake, qualityColor(VerdictLevel.bad), _Filter.fake),
                     if (s.unsure > 0)
-                      _stat('Inconclusive', s.unsure, P.faint, _Filter.unsure),
+                      _stat(tr('Inconclusive'), s.unsure, P.faint, _Filter.unsure),
                     if (s.failed > 0)
-                      _stat('Failed', s.failed, qualityColor(VerdictLevel.warn), _Filter.failed),
+                      _stat(tr('Failed'), s.failed, qualityColor(VerdictLevel.warn), _Filter.failed),
                     if (s.waiting > 0)
-                      _stat('Waiting', s.waiting, P.faint, _Filter.waiting),
+                      _stat(tr('Waiting'), s.waiting, P.faint, _Filter.waiting),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -165,7 +164,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: rows.isEmpty
                       ? Center(
-                          child: tx('Nothing in this category.', 14, w: w500, c: P.faint),
+                          child: tx(tr('Nothing in this category.'), 14, w: w500, c: P.faint),
                         )
                       : ListView.builder(
                           itemCount: rows.length,
@@ -181,42 +180,6 @@ class _QualityLabTabState extends State<QualityLabTab> {
     );
   }
 
-  Widget _section(String title, Widget child) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      tx(title, 20, w: w700, f: F.semi),
-      const SizedBox(height: 10),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        decoration: squircle(24, color: P.surface),
-        child: child,
-      ),
-    ],
-  );
-
-  Widget _settingRow(String label, Widget right, {String hint = ''}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 18),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              tx(label, 15, w: w700),
-              if (hint.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                tx(hint, 12, w: w500, c: P.faint, lines: null, h: 1.4),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        right,
-      ],
-    ),
-  );
-
   Widget _progress(QualityService q) {
     final total = q.progressTotal;
     final done = q.progressDone;
@@ -227,7 +190,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
         children: [
           if (q.busy)
             tx(
-              'Analyzing: $done of $total tracks done',
+              tr('Analyzing: {0} of {1} tracks done', [done, total]),
               13,
               w: w600,
               c: P.muted,
@@ -247,7 +210,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
           ],
           if (q.issue != null) ...[
             const SizedBox(height: 8),
-            tx(q.issue!, 12, w: w500, c: qualityColor(VerdictLevel.warn), lines: null),
+            tx(trMessage(q.issue!), 12, w: w500, c: qualityColor(VerdictLevel.warn), lines: null),
           ],
         ],
       ),
@@ -292,20 +255,22 @@ class _QualityLabTabState extends State<QualityLabTab> {
         mainAxisSize: MainAxisSize.min,
         children: [
           tx(
-            cutAt != null ? 'cut at ${formatKhz(cutAt)}' : formatKhz(a.bandwidthHz),
+            cutAt != null
+                ? tr('cut at {0}', [trNumber(formatKhz(cutAt))])
+                : trNumber(formatKhz(a.bandwidthHz)),
             12,
             w: w500,
             c: P.faint,
             tnum: true,
           ),
           const SizedBox(width: 12),
-          QualityPill(label: v.shortLabel, color: qualityColor(v.level)),
+          QualityPill(label: tr(v.shortLabel), color: qualityColor(v.level)),
         ],
       );
     } else if (rec != null) {
-      right = tx('Failed', 12, w: w600, c: qualityColor(VerdictLevel.warn));
+      right = tx(tr('Failed'), 12, w: w600, c: qualityColor(VerdictLevel.warn));
     } else {
-      right = tx('Waiting', 12, w: w500, c: P.faint);
+      right = tx(tr('Waiting'), 12, w: w500, c: P.faint);
     }
     return Tap(
       onTap: () => showQualityDetail(context, r.entry.path, r.entry.title),

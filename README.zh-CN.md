@@ -112,12 +112,15 @@ macOS 和 Windows 正式版分别用 Sparkle 和 WinSparkle 更新；Linux 和�
 
 ## AI 助手（MCP）
 
-应用内置一个 MCP Server，可以让 Claude、Cursor 等 AI Agent 帮你搜歌、播放、管理队列和歌单。在 设置 → MCP 里开启，默认只监听 `127.0.0.1:18888`，可以开启 Token 鉴权和只读模式。
+应用内置一个 MCP Server，可以让 Claude、Cursor 等 AI Agent 帮你搜歌、播放、管理队列和歌单。在 设置 → MCP 里开启，并从那里复制配置（其中包含所需的 Token）。只监听 `127.0.0.1:18888`，可以开启只读模式。
 
 ```json
 {
   "mcpServers": {
-    "yesplaymusic": { "url": "http://127.0.0.1:18888/mcp" }
+    "yesplaymusic": {
+      "url": "http://127.0.0.1:18888/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
   }
 }
 ```

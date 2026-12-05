@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:path/path.dart' as p;
 import 'package:yesplaymusic/data.dart';
+import 'package:yesplaymusic/l10n/danon.dart';
 import 'package:yesplaymusic/l10n/l10n.dart';
 import 'package:yesplaymusic/media_session.dart';
 import 'package:yesplaymusic/music/eq.dart';
@@ -187,6 +188,28 @@ void main() {
     await _frames(t);
     expect(t.takeException(), isNull);
     expect(find.text('Back up your library'), findsOneWidget);
+  });
+
+  // FORK CHANGE: in French too, where the words are longer.
+  testWidgets("Danon's pages in French", (t) async {
+    await t.runAsync(() => WhatsNewService.instance.load());
+    await boot(t, locale: const Locale('fr'));
+    addTearDown(() => uiLanguage = 'en');
+    app.open('/settings');
+    await _frames(t);
+    expect(find.text("What's New"), findsNothing);
+    for (final (tab, inside) in [
+      ('Qualité audio', 'Votre bibliothèque'),
+      ('Sauvegarde', 'Sauvegarder votre bibliothèque'),
+      ('Nouveautés', 'Mises à jour'),
+    ]) {
+      await t.tap(find.text(tab).last);
+      await _frames(t);
+      expect(t.takeException(), isNull);
+      expect(find.text(inside), findsOneWidget);
+    }
+    expect(find.text('Installée'), findsOneWidget);
+    expect(find.text(WhatsNewService.instance.current!.summary), findsOneWidget);
   });
 
   // FORK CHANGE: online lyrics are off by default and the switch in Settings > General saves.

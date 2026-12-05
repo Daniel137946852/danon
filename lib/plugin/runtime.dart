@@ -23,6 +23,7 @@ import 'package:pointycastle/export.dart'
 
 import '../l10n/l10n.dart';
 import '../net/proxy.dart';
+import '../system.dart';
 
 import 'cache_invalidation.dart';
 import 'ipc.dart';
@@ -495,21 +496,10 @@ class PluginRuntime {
   }
 
   Object? _openURL(String url) {
-    final u = Uri.tryParse(url);
-    if (u == null || (u.scheme != 'http' && u.scheme != 'https')) {
-      throw HostError('not a web address: $url');
-    }
-    final (cmd, args) = Platform.isMacOS
-        ? ('open', [url])
-        : Platform.isWindows
-        ? ('rundll32', ['url.dll,FileProtocolHandler', url])
-        : ('xdg-open', [url]);
+    final u = webAddress(url);
+    if (u == null) throw HostError('not a web address: $url');
     // A failure to open (e.g. no xdg-open on Linux) must not become an uncaught exception in the isolate.
-    Process.start(
-      cmd,
-      args,
-      mode: ProcessStartMode.detached,
-    ).then<void>((_) {}, onError: (Object e) => onLog?.call('warn', '$e'));
+    openWeb(u).then<void>((_) {}, onError: (Object e) => onLog?.call('warn', '$e'));
     return null;
   }
 

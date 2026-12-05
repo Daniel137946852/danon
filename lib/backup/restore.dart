@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 
 import '../local_lists/store.dart';
 import '../quality/store.dart';
+import '../settings_file.dart';
 import 'common.dart';
 import 'manifest.dart';
 
@@ -35,6 +36,37 @@ const _pendingName = 'restore-pending';
 const _resultName = 'restore-result.json';
 const _beforePrefix = 'before-restore-';
 
+/// The parts of a backup that run or steer plugins: left out unless asked for.
+const _pluginItems = {'plugins', 'plugin-data'};
+
+/// Settings about this computer that no backup file decides: whether other programs may
+/// control Danon, and the folder whose contents "Clear cache" deletes.
+const _computerPrefs = {'mcp', 'cacheDir'};
+
+/// What plugins are allowed to do, and where their updates come from. Only a backup that
+/// also brings the plugins has a say in these.
+const _pluginPrefs = {
+  'allowPrograms',
+  'autoUpdatePlugins',
+  'disabledPlugins',
+  'pluginOrigins',
+  'pluginLocalSources',
+};
+
+/// What a restored plugin has to be given again by hand, even from one's own backup: a file
+/// cannot tell whose it is.
+const _pluginRights = {'allowPrograms', 'autoUpdatePlugins'};
+
+/// A plugin inside a backup, as its own plugin.json describes it (untrusted text, cleaned).
+class BackupPlugin {
+  const BackupPlugin({required this.name, this.network = const [], this.programs = const []});
+  final String name;
+
+  /// The sites it asks to reach, and the programs it asks to start (`*`: any).
+  final List<String> network;
+  final List<String> programs;
+}
+
 /// What [inspectBackup] tells the person before anything is restored.
 class BackupInfo {
   const BackupInfo({
@@ -42,7 +74,11 @@ class BackupInfo {
     required this.entries,
     required this.bytes,
     required this.items,
+    this.plugins = const [],
   });
+
+  /// The plugins it carries.
+  final List<BackupPlugin> plugins;
 
   final BackupManifest manifest;
   final int entries;
@@ -102,6 +138,46 @@ String? _itemOf(String name) {
   return null;
 }
 
+/// Text from a backup, fit for a dialog: one line, no control or direction marks, short.
+String _clean(Object? v) {
+  final s = '$v'.replaceAll(RegExp(r'[\x00-\x1f\x7f\u200e\u200f\u2028-\u202e\u2066-\u2069]'), ' ').trim();
+  return s.runes.length <= 60 ? s : '${String.fromCharCodes(s.runes.take(60))}...';
+}
+
+List<BackupPlugin> _pluginsIn(Archive archive) {
+  // Keyed without case, like the folders on Windows: two spellings are one plugin there.
+  final found = <String, (String, Set<String>, Set<String>)>{};
+  for (final e in archive) {
+    if (!e.isFile || _itemOf(e.name) != 'plugins') continue;
+    final parts = e.name.split('/'); // data/plugins/<folder>/...
+    if (parts.length < 4) continue;
+    final key = parts[2].toLowerCase();
+    var (name, network, programs) = found[key] ?? (_clean(parts[2]), <String>{}, <String>{});
+    if (parts.length == 4 && parts[3].toLowerCase() == 'plugin.json' && e.size <= 1 << 20) {
+      try {
+        final j = jsonDecode(utf8.decode(e.readBytes() ?? const []));
+        if (j is Map) {
+          if (j['name'] is String && _clean(j['name']).isNotEmpty) name = _clean(j['name']);
+          final asks = j['permissions'];
+          List<String> list(Object? v) =>
+              v == true ? const ['*'] : [if (v is List) for (final x in v) _clean(x)];
+          if (asks is Map) {
+            network.addAll(list(asks['network']));
+            programs.addAll(list(asks['process']));
+          }
+        }
+      } on Object {
+        // Not readable: it is still named.
+      }
+    }
+    found[key] = (name, network, programs);
+  }
+  return [
+    for (final (name, network, programs) in found.values)
+      BackupPlugin(name: name, network: network.toList(), programs: programs.toList()),
+  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
 /// Reads what is inside a backup without restoring anything.
 BackupInfo inspectBackup(String zipPath) {
   final InputFileStream input;
@@ -121,7 +197,13 @@ BackupInfo inspectBackup(String zipPath) {
       final item = e.isFile ? _itemOf(e.name) : null;
       if (item != null) items.add(item);
     }
-    return BackupInfo(manifest: manifest, entries: archive.length, bytes: bytes, items: items);
+    return BackupInfo(
+      manifest: manifest,
+      entries: archive.length,
+      bytes: bytes,
+      items: items,
+      plugins: _pluginsIn(archive),
+    );
   } finally {
     input.closeSync();
   }
@@ -132,10 +214,15 @@ class RestoreOptions {
     required this.zipPath,
     required this.supportDir,
     this.musicDestination,
+    this.withPlugins = false,
   });
 
   final String zipPath;
   final String supportDir;
+
+  /// Whether the plugins of the backup (and their data) come too. They are programs: only
+  /// with the person's explicit yes.
+  final bool withPlugins;
 
   /// Where to put the music of a backup that carries some (a new folder is made for each
   /// of the original music folders). Required for such a backup.
@@ -258,17 +345,28 @@ Future<RestoreResult> stageRestore(
 
     final music = <ArchiveFile>[];
     final data = <ArchiveFile>[];
+    var leftOut = false;
     for (final e in archive) {
       checkEntryName(e.name);
       if (!e.isFile) continue;
       if (e.name.startsWith('music/')) {
         music.add(e);
-      } else if (_itemOf(e.name) != null) {
+        continue;
+      }
+      final item = _itemOf(e.name);
+      if (item == null) continue;
+      if (_pluginItems.contains(item) && !o.withPlugins) {
+        leftOut = true;
+      } else {
         data.add(e);
       }
     }
     if (music.isEmpty && data.isEmpty) {
-      throw const BackupException('There is nothing to restore in this backup.');
+      throw BackupException(
+        leftOut
+            ? 'This backup only contains plugins, and they were left out. Nothing was restored.'
+            : 'There is nothing to restore in this backup.',
+      );
     }
     final dest = o.musicDestination;
     if (music.isNotEmpty && (dest == null || dest.trim().isEmpty)) {
@@ -378,8 +476,8 @@ Future<RestoreResult> stageRestore(
   }
 }
 
-/// Points the settings at the music folders' new places, and drops a custom cache folder
-/// that does not exist on this computer.
+/// Points the settings at the music folders' new places. What the file may not decide at all
+/// is taken out when it is put in place: see [_keepOwnSettings].
 void _rewritePrefs(String stageData, BackupManifest m, List<String> newFolders) {
   final f = File(p.join(stageData, 'prefs.json'));
   if (!f.existsSync()) return;
@@ -392,13 +490,39 @@ void _rewritePrefs(String stageData, BackupManifest m, List<String> newFolders) 
     throw const BackupException('The settings in the backup are damaged, so nothing was restored.');
   }
   if (m.withMusic && newFolders.isNotEmpty) prefs['musicFolders'] = newFolders;
-  final cache = prefs['cacheDir'];
-  if (cache is String &&
-      cache.trim().isNotEmpty &&
-      !Directory(p.dirname(cache.trim())).existsSync()) {
-    prefs.remove('cacheDir');
-  }
   f.writeAsStringSync(jsonEncode(prefs), flush: true);
+}
+
+/// Before the staged data takes its place: the settings keep what only this computer
+/// decides, and plugins that come from the backup get no rights with it. Returns the items
+/// to put in place (the settings join them when only the plugins were restored, since the
+/// rights of the plugins they replace must not pass on to them).
+List<String> _keepOwnSettings(String supportDir, String staged, List<String> items) {
+  Map<String, Object?>? read(String dir) {
+    final f = File(p.join(dir, 'prefs.json'));
+    if (!f.existsSync()) return null;
+    final v = jsonDecode(f.readAsStringSync());
+    if (v is! Map) throw const FormatException('not a map');
+    return v.cast<String, Object?>();
+  }
+
+  final restored = items.contains('prefs.json') ? read(staged) : null;
+  final broughtPlugins = items.any(_pluginItems.contains);
+  // What the app itself would read, also when the file is damaged: the last good copy.
+  final ownFile = p.join(supportDir, 'prefs.json');
+  final own = File(ownFile).existsSync() ? loadSettings(ownFile) : null;
+  if (restored == null && (!broughtPlugins || own == null)) return items;
+
+  final next = {...(restored ?? own!)};
+  if (restored != null) {
+    for (final key in {..._computerPrefs, if (!items.contains('plugins')) ..._pluginPrefs}) {
+      final mine = own?[key];
+      mine == null ? next.remove(key) : next[key] = mine;
+    }
+  }
+  if (broughtPlugins) _pluginRights.forEach(next.remove);
+  File(p.join(staged, 'prefs.json')).writeAsStringSync(jsonEncode(next), flush: true);
+  return restored == null ? [...items, 'prefs.json'] : items;
 }
 
 /// Follows the music to its new place: the analyses and spectrograms of the restored files
@@ -596,10 +720,16 @@ RestoreOutcome? applyPendingRestore(
     before = p.join(supportDir, '$_beforePrefix${stampOf(at)}-$n');
   }
   final staged = p.join(pending, 'data');
+  final List<String> swaps;
+  try {
+    swaps = _keepOwnSettings(supportDir, staged, items);
+  } on Object catch (e) {
+    return failed('The restore could not be applied ($e). Your data is unchanged.', items: items, source: source);
+  }
   final done = <(String, bool)>[];
   try {
     Directory(before).createSync(recursive: true);
-    for (final item in items) {
+    for (final item in swaps) {
       final from = p.join(staged, item);
       if (!_exists(from)) continue;
       final cur = p.join(supportDir, item);
@@ -625,6 +755,9 @@ RestoreOutcome? applyPendingRestore(
       source: source,
     );
   }
+  // The copy of the settings that were replaced: it would bring their rights back if the new
+  // ones were ever damaged.
+  if (swaps.contains('prefs.json')) _deleteQuietly(p.join(supportDir, 'prefs.json.bak'));
   var kept = true;
   try {
     kept = Directory(before).listSync().isNotEmpty;

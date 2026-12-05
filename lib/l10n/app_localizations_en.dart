@@ -611,7 +611,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sourceFolderAlbums(int folders, int albums) {
-    return '$folders folders, $albums albums';
+    String _temp0 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders folders',
+      one: '$folders folder',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      albums,
+      locale: localeName,
+      other: '$albums albums',
+      one: '$albums album',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
@@ -1229,17 +1241,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String countTracks(int count) {
-    return '$count tracks';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks',
+      one: '$count track',
+    );
+    return '$_temp0';
   }
 
   @override
   String countSongs(int count) {
-    return '$count songs';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '$count song',
+    );
+    return '$_temp0';
   }
 
   @override
   String countAlbums(int count) {
-    return '$count albums';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count albums',
+      one: '$count album',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1264,7 +1294,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String albumTracksDuration(int tracks, int minutes) {
-    return '$tracks tracks · $minutes min';
+    String _temp0 = intl.Intl.pluralLogic(
+      tracks,
+      locale: localeName,
+      other: '$tracks tracks',
+      one: '$tracks track',
+    );
+    return '$_temp0 · $minutes min';
   }
 
   @override
@@ -1354,7 +1390,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playlistTagCount(String tag, int count) {
-    return '\"$tag\" has $count tracks';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks',
+      one: '$count track',
+    );
+    return '\"$tag\" has $_temp0';
   }
 
   @override

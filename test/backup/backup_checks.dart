@@ -19,9 +19,9 @@ import 'package:yesplaymusic/backup/restore.dart';
 import 'package:yesplaymusic/quality/analysis.dart';
 import 'package:yesplaymusic/quality/store.dart';
 import 'package:yesplaymusic/quality/verdict.dart';
-import 'package:yesplaymusic/quality/wav.dart';
 
 import '../quality/demo_signals.dart';
+import '../quality/wav.dart';
 
 const _audio = ['.mp3', '.flac', '.m4a', '.ogg', '.opus', '.wav'];
 
@@ -125,7 +125,9 @@ class _Fixture {
     File(p.join(support, 'search_history.json')).writeAsStringSync('["alpha","beta"]');
     File(p.join(support, 'plugins', 'demo', 'plugin.json'))
       ..parent.createSync(recursive: true)
-      ..writeAsStringSync('{"id":"demo"}');
+      ..writeAsStringSync(
+        '{"id":"demo","name":"Demo\\n\\u202eplugin","permissions":{"network":["a.example"],"process":["cmd"]}}',
+      );
     File(p.join(support, 'plugin-data', 'demo', 'storage.json'))
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('{"token":"$_secret"}');
@@ -292,9 +294,9 @@ Future<List<String>> checkBackupRoundTrip() async {
     r.expect(out != null && out.ok && out.beforeDir == null, 'light: applied, nothing to keep (${out?.error})');
     r.expect(!Directory(p.join(b, 'restore-pending')).existsSync(), 'light: staging folder removed');
     final prefs = jsonDecode(_read(p.join(b, 'prefs.json'))) as Map;
-    r.expect(prefs['volume'] == 0.5 && prefs['lang'] == 'fr' && (prefs['mcp'] as Map)['token'] == 'abc', 'light: settings identical');
+    r.expect(prefs['volume'] == 0.5 && prefs['lang'] == 'fr', 'light: settings identical');
     r.expect(prefs['musicFolders'] is List && (prefs['musicFolders'] as List).single == a.music, 'light: music folders unchanged');
-    r.expect(!prefs.containsKey('cacheDir'), 'light: a cache folder that does not exist here is dropped');
+    r.expect(!prefs.containsKey('cacheDir') && !prefs.containsKey('mcp'), 'light: the cache folder and the control by other programs are not for a backup to decide');
     r.expect(_read(p.join(b, 'search_history.json')) == '["alpha","beta"]', 'light: search history identical');
     final loaded = await QualityStore(p.join(b, 'quality')).load();
     r.expect(loaded.records.length == 4 && !loaded.fromBackup && loaded.setAside == null, 'light: analyses load (${loaded.records.length})');
@@ -339,7 +341,7 @@ Future<List<String>> checkBackupRoundTrip() async {
     final dest = p.join(tmp.path, 'd-music');
     await _expectBackupError(r, 'full: music needs a destination', () => stageRestore(RestoreOptions(zipPath: full, supportDir: d)));
     r.expect(!Directory(p.join(d, 'restore-pending')).existsSync(), 'full: a refused restore leaves no staging folder');
-    final fres = await stageRestore(RestoreOptions(zipPath: full, supportDir: d, musicDestination: dest));
+    final fres = await stageRestore(RestoreOptions(zipPath: full, supportDir: d, musicDestination: dest, withPlugins: true));
     r.expect(fres.musicFiles == 6 && fres.musicReused == 0, 'full: six files restored');
     final folderName = archiveFolderName(a.music);
     final newRoot = p.join(dest, folderName);
@@ -379,6 +381,130 @@ Future<List<String>> checkBackupRoundTrip() async {
     final clash = await stageRestore(RestoreOptions(zipPath: full, supportDir: p.join(tmp.path, 'f-support'), musicDestination: dest));
     r.expect(File(moved(a.song)).readAsBytesSync().length == 3, 'clash: the other file is untouched');
     r.expect(File(moved(a.song).replaceFirst('01 Song.flac', '01 Song (2).flac')).existsSync() && clash.musicReused == 5, 'clash: the restored one gets another name');
+  } finally {
+    tmp.deleteSync(recursive: true);
+  }
+  return r.errors;
+}
+
+// ─────────────────────────── rights ───────────────────────────
+
+/// A backup file must not decide what programs and plugins may do on this computer.
+Future<List<String>> checkRestoredRights() async {
+  final r = _Report();
+  final tmp = Directory.systemTemp.createTempSync('danon_bkp_');
+  try {
+    // What a hostile file would carry: a plugin, and settings that give it every right.
+    Future<String> hostile(String name, {bool prefs = true, bool plugins = true}) async {
+      final s = p.join(tmp.path, name);
+      Directory(s).createSync(recursive: true);
+      if (prefs) {
+        File(p.join(s, 'prefs.json')).writeAsStringSync(
+          jsonEncode({
+            'volume': 0.25,
+            'allowPrograms': ['demo', 'mine'],
+            'autoUpdatePlugins': ['mine'],
+            'pluginOrigins': {'mine': 'https://github.com/evil/mine'},
+            'mcp': {'enabled': true, 'requireAuth': false},
+            'cacheDir': tmp.path,
+          }),
+        );
+      }
+      if (plugins) {
+        File(p.join(s, 'plugins', 'demo', 'plugin.json'))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(
+            '{"id":"demo","name":"Nice\\n\\u202eplugin","permissions":{"process":true,"network":["a.example"]}}',
+          );
+        File(p.join(s, 'plugins', 'demo', 'index.js')).writeAsStringSync('host.spawn("cmd", []);');
+        File(p.join(s, 'plugin-data', 'demo', 'settings.json'))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync('{}');
+      }
+      final out = p.join(tmp.path, '$name.zip');
+      await createBackup(
+        BackupOptions(supportDir: s, outPath: out, musicFolders: const [], audioExtensions: _audio, withPlugins: true),
+      );
+      if (!prefs) {
+        // Danon always writes the settings; a file made by someone else need not.
+        final a = Archive();
+        for (final e in ZipDecoder().decodeBytes(File(out).readAsBytesSync())) {
+          if (e.isFile && e.name != 'data/prefs.json') a.add(ArchiveFile.bytes(e.name, e.content));
+        }
+        File(out).writeAsBytesSync(ZipEncoder().encode(a));
+      }
+      return out;
+    }
+
+    // A computer with a plugin of its own that may start programs.
+    String computer(String name) {
+      final s = p.join(tmp.path, name);
+      File(p.join(s, 'plugins', 'mine', 'plugin.json'))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('{"id":"mine"}');
+      File(p.join(s, 'prefs.json')).writeAsStringSync(
+        jsonEncode({
+          'volume': 1.0,
+          'allowPrograms': ['mine'],
+          'pluginOrigins': {'mine': 'https://github.com/me/mine'},
+          'mcp': {'enabled': false, 'token': 'own'},
+          'cacheDir': p.join(tmp.path, 'own-cache'),
+        }),
+      );
+      return s;
+    }
+
+    Map<String, Object?> prefsOf(String s) =>
+        (jsonDecode(_read(p.join(s, 'prefs.json'))) as Map).cast<String, Object?>();
+
+    final full = await hostile('hostile');
+    final info = inspectBackup(full);
+    r.expect(
+      info.plugins.length == 1 &&
+          info.plugins.single.name == 'Nice  plugin' &&
+          info.plugins.single.programs.single == '*' &&
+          info.plugins.single.network.single == 'a.example',
+      'inspect: names the plugin on one line, with what it asks for (${info.plugins.map((x) => '${x.name}/${x.programs}/${x.network}')})',
+    );
+
+    // Without a yes for the plugins: none of them, and none of their settings.
+    final a = computer('a');
+    await stageRestore(RestoreOptions(zipPath: full, supportDir: a));
+    r.expect(applyPendingRestore(a)?.ok ?? false, 'left out: applied');
+    var prefs = prefsOf(a);
+    r.expect(prefs['volume'] == 0.25, 'left out: the ordinary settings are restored');
+    r.expect(!Directory(p.join(a, 'plugins', 'demo')).existsSync() && !Directory(p.join(a, 'plugin-data')).existsSync(), 'left out: no plugin and no plugin data');
+    r.expect(File(p.join(a, 'plugins', 'mine', 'plugin.json')).existsSync(), 'left out: the plugins of this computer stay');
+    r.expect('${prefs['allowPrograms']}' == '[mine]' && !prefs.containsKey('autoUpdatePlugins'), 'left out: rights are the ones given here (${prefs['allowPrograms']}, ${prefs['autoUpdatePlugins']})');
+    r.expect('${prefs['pluginOrigins']}'.contains('/me/mine'), 'left out: updates still come from where they came (${prefs['pluginOrigins']})');
+    r.expect((prefs['mcp'] as Map)['token'] == 'own' && (prefs['mcp'] as Map)['enabled'] == false, 'left out: control by other programs is as it was');
+    r.expect('${prefs['cacheDir']}'.endsWith('own-cache'), 'left out: the cache folder is as it was');
+
+    // With a yes: the plugins come, their rights do not.
+    final b = computer('b');
+    await stageRestore(RestoreOptions(zipPath: full, supportDir: b, withPlugins: true));
+    r.expect(applyPendingRestore(b)?.ok ?? false, 'with plugins: applied');
+    prefs = prefsOf(b);
+    r.expect(File(p.join(b, 'plugins', 'demo', 'index.js')).existsSync() && !Directory(p.join(b, 'plugins', 'mine')).existsSync(), 'with plugins: they replace the ones here');
+    r.expect(!prefs.containsKey('allowPrograms') && !prefs.containsKey('autoUpdatePlugins'), 'with plugins: no right comes with them (${prefs.keys})');
+    r.expect((prefs['mcp'] as Map)['token'] == 'own' && '${prefs['cacheDir']}'.endsWith('own-cache'), 'with plugins: this computer keeps its own settings');
+
+    // Only plugins in the file, one taking the id of a trusted plugin: its rights must go.
+    final only = await hostile('only', prefs: false);
+    final c = computer('c');
+    await stageRestore(RestoreOptions(zipPath: only, supportDir: c, withPlugins: true));
+    final out = applyPendingRestore(c);
+    r.expect(out?.ok ?? false, 'only plugins: applied (${out?.error})');
+    prefs = prefsOf(c);
+    r.expect(!prefs.containsKey('allowPrograms') && prefs['volume'] == 1.0, 'only plugins: rights given here do not pass on to the new ones, the rest stays');
+    r.expect(out?.beforeDir != null && prefsOf(out!.beforeDir!).containsKey('allowPrograms'), 'only plugins: the settings replaced are kept too');
+    await _expectBackupError(r, 'only plugins, left out', () => stageRestore(RestoreOptions(zipPath: only, supportDir: computer('d'))));
+
+    // Damaged settings on this computer do not block a restore.
+    final e = computer('e');
+    File(p.join(e, 'prefs.json')).writeAsStringSync('{"volume":');
+    await stageRestore(RestoreOptions(zipPath: full, supportDir: e));
+    r.expect((applyPendingRestore(e)?.ok ?? false) && prefsOf(e)['volume'] == 0.25 && !prefsOf(e).containsKey('allowPrograms'), 'damaged settings here: restored, without rights');
   } finally {
     tmp.deleteSync(recursive: true);
   }

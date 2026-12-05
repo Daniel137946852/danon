@@ -19,12 +19,12 @@ void main(List<String> args) {
     stderr.writeln('No version in pubspec.yaml.');
     exit(1);
   }
-  final releases = parseChangelog(File('assets/changelog.json').readAsStringSync());
-  if (releaseOf(releases, version) == null) {
+  final changelog = File('assets/changelog.json').readAsStringSync();
+  if (releaseOf(parseChangelog(changelog), version) == null) {
     stderr.writeln('assets/changelog.json has no entry for version $version.');
     exit(1);
   }
-  final notes = releaseNotesMarkdown(releases, version);
+  final notes = releaseText(changelog, version);
   if (args.isEmpty) {
     stdout.write(notes);
   } else {

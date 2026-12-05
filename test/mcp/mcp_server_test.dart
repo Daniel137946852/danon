@@ -459,6 +459,45 @@ void main() {
     expect(ok.body!['result'], const <String, Object?>{});
   });
 
+  test('security: a token is asked for until MCP is set up', () async {
+    final c = app.mcpConfig;
+    expect(c.requireAuth, isTrue);
+    expect(c.token, hasLength(32));
+    expect(c.httpClientConfigJson(), contains(c.token));
+
+    // No token to compare with: nobody gets in
+    await server.applyConfig(
+      McpConfig(enabled: true, port: port, requireAuth: true),
+    );
+    for (final token in [null, '']) {
+      final r = await _rpc(client, port, {
+        'jsonrpc': '2.0',
+        'id': 1,
+        'method': 'ping',
+      }, token: token);
+      expect(r.status, HttpStatus.unauthorized);
+    }
+  });
+
+  test('security: a huge body is refused, the next request works', () async {
+    final req = await client.postUrl(Uri.parse('http://127.0.0.1:$port/mcp'));
+    req.headers.contentType = ContentType.json;
+    final chunk = List.filled(1 << 20, 0x20);
+    for (var i = 0; i < 6; i++) {
+      req.add(chunk);
+    }
+    final res = await req.close();
+    await res.drain<void>();
+    expect(res.statusCode, HttpStatus.requestEntityTooLarge);
+
+    final ok = await _rpc(client, port, {
+      'jsonrpc': '2.0',
+      'id': 2,
+      'method': 'ping',
+    });
+    expect(ok.status, HttpStatus.ok);
+  });
+
   test('security: Origin null（sandbox iframe）被拒绝', () async {
     final r = await _rpc(client, port, {
       'jsonrpc': '2.0',
