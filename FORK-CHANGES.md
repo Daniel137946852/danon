@@ -67,6 +67,10 @@ and loaded into the program for nothing.
   Artists page). A JPEG copy of 768 pixels is made once, in the background, in
   `%LOCALAPPDATA%\Danon\Cache\covers-small`, and used for covers shown up to 512 pixels wide.
   Colour profiles are applied; transparent or turned pictures are left alone. Windows only.
+- `lib/playback_artwork.dart`, `lib/mcp/playback_artwork.dart`: the cover given to Windows' media
+  controls and to notifications was read back from the graphics card when it was big, at start
+  and on every track change. That crashed now and then (`rx::PackPixels` in ANGLE). It now comes
+  from the small copy, or is made on the processor.
 - `windows/runner/flutter_window.cpp` `GestureTimerProc`: the Flutter engine follows trackpad
   gestures with a timer that fires 64 times a second for as long as the program runs, also
   minimised. It is stopped when no gesture is going on; the touch that begins one starts it.
