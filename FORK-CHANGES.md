@@ -293,8 +293,10 @@ over the running program and restarts. It replaces upstream's installer-based up
 One switch, off by default (Settings > General > "Power saving"), that makes Danon use as
 little as it can without changing what plays. The settings it overrides keep their own values
 and apply again once it is off; trying one of the paused things meanwhile shows a toast that
-says why it waits ("Power saving mode is on. Turn it off in Settings > General to ...").
-Plugins are not touched (they are music sources).
+says why it waits ("Power saving mode is on: turn it off (Settings > General) to ...").
+Plugins are not touched (they are music sources). `lib/shell.dart` `ToastView`: a toast is at
+least 36 high instead of exactly, with up to two lines, so such a sentence is not cut off (a
+one-line toast looks as before).
 
 - `lib/power_saving.dart` (new): the `PowerSaving` notifier and the toast. `lib/state.dart`:
   the `powerSaving` setting in prefs.json (so backups carry it); lyrics of local tracks not
