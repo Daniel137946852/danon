@@ -163,7 +163,12 @@ ADPCM, MP3 and other codecs inside a WAV (also behind WAVE_FORMAT_EXTENSIBLE) ar
 stored in 3, the length was 20 % too long). A WAV or APE sample rate of 10 MHz or more, and an
 Ogg stream with no rate or no channel, are refused as damaged. `service.dart` analyses once more
 the 8-bit WAVs refused before and the compressed WAVs judged before, and a file that fails no
-longer keeps the spectrogram of an earlier analysis. Checked with WAV files generated for the
+longer keeps the spectrogram of an earlier analysis. The size limit (900 MB of decoded audio)
+now only applies to audio decoded through libmpv, which goes through a temporary file: a PCM
+WAV is read in place block by block, so its memory does not grow with its length (measured: the
+same peak for 20 s and 50 minutes), and it is no longer refused past 45 minutes at 44.1 kHz. The
+tracks refused that way before are analysed once more (their message, which spoke of memory,
+is not used any more). Checked with WAV files generated for the
 purpose (8, 16, 20, 24 and 32-bit, float 32/64, mono, 6 channels, RF64, μ-law, A-law) through
 the whole pipeline with libmpv, and on the author's 39 real files (same 39 verdicts).
 
