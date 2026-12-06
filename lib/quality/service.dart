@@ -171,11 +171,16 @@ class QualityService extends ChangeNotifier {
       return false;
     }
     if (r.status == QualityStatus.error) {
-      // FORK CHANGE: AIFF and APE files were refused before their headers could be read. They
-      // are tried again once: a new failure has another message.
+      // FORK CHANGE: AIFF and APE files were refused before their headers could be read, and
+      // 8-bit WAVs before 3.2.7 ("Decoded audio is not readable: WAV depth 8 is not
+      // supported"). They are tried again once: a new failure has another message.
       if (r.error == 'Unrecognized format' && _newlyKnown.hasMatch(r.path)) return false;
+      if (r.error?.startsWith('Decoded audio is not readable: WAV depth ') ?? false) return false;
       return !retryFailed;
     }
+    // FORK CHANGE: before 3.2.7 a WAV compressed with loss (μ-law, A-law...) was judged as
+    // lossless. Such a result is measured again once (it is refused now).
+    if (r.info?.codec?.startsWith('WAV (format') ?? false) return false;
     return r.analysis?.version == qualityAnalysisVersion;
   }
 
@@ -268,6 +273,8 @@ class QualityService extends ChangeNotifier {
       AppLog.write('W', 'quality: $path: $e');
       rec = _failure(path, entry, 'Unexpected error: $e', false, now);
     }
+    // FORK CHANGE: a file that fails now leaves no picture of an earlier analysis behind.
+    if (rec.status == QualityStatus.error) await _store?.deleteSpectro(path);
     _records[path] = rec;
   }
 

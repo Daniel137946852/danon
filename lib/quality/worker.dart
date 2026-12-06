@@ -107,8 +107,12 @@ Future<AnalysisOutcome> analyzeFile(String path, {String? mpvLibrary}) async {
   Directory? scratch;
   WavFile? wav;
   try {
+    // Read directly when [WavFile] knows the samples; other depths (8-bit, 20-bit...) go
+    // through libmpv like any other format. They used to fail ("WAV depth 8 is not supported").
     final isPcmWav = info.container == 'WAV' &&
-        (info.codec == 'PCM' || info.codec == 'PCM float');
+        (info.codec == 'PCM'
+            ? const {16, 24, 32}.contains(info.bitDepth)
+            : info.codec == 'PCM float' && const {32, 64}.contains(info.bitDepth));
     var source = path;
     if (!isPcmWav) {
       // A folder of its own, made by the system so its name is unique: several files are

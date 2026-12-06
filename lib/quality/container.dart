@@ -88,6 +88,10 @@ int _le32(Uint8List b, int o) =>
 int _syncsafe(Uint8List b, int o) =>
     (b[o] << 21) | (b[o + 1] << 14) | (b[o + 2] << 7) | b[o + 3];
 
+/// FORK CHANGE (Danon): no real file goes near this sample rate (DSD as PCM is 2.8 MHz). A
+/// header that says more is damaged, and is refused like one that says 0.
+const int _maxSampleRate = 10000000;
+
 /// Bytes taken by an ID3v2 tag at [at] (0 if there is none).
 Future<int> _id3Total(ByteSource rd, [int at = 0]) async {
   final h = await rd.read(at, 10);
@@ -430,7 +434,6 @@ Future<TrackInfo> _parseWav(ByteSource rd) async {
   var sampleRate = 0;
   var bitDepth = 0;
   var tag = 0;
-  var codec = 'PCM';
   while (off + 8 <= rd.size) {
     final ch = await rd.read(off, 8);
     final cid = _latin1(ch, 0, 4);
@@ -442,9 +445,6 @@ Future<TrackInfo> _parseWav(ByteSource rd) async {
       sampleRate = _le32(d, 4) & 0xFFFFFFFF;
       bitDepth = _le16(d, 14);
       if (tag == 0xfffe && d.length >= 26) tag = _le16(d, 24);
-      codec = (tag != 1 && tag != 3)
-          ? 'WAV (format $tag)'
-          : (tag == 3 ? 'PCM float' : 'PCM');
       fmtOk = true;
     } else if (cid == 'data') {
       dataSize = (sz == 0xffffffff || off + 8 + sz > rd.size)
@@ -454,13 +454,20 @@ Future<TrackInfo> _parseWav(ByteSource rd) async {
     if (sz == 0xffffffff) break;
     off += 8 + sz + (sz & 1);
   }
-  if (!fmtOk || channels < 1 || sampleRate < 1 || bitDepth < 8) {
+  if (!fmtOk) throw const UnrecognizedFormat('WAV fmt block missing');
+  // FORK CHANGE (Danon): only PCM and float samples are lossless. A WAV can also carry μ-law,
+  // A-law, ADPCM or even MP3: those were judged as lossless ("Authentic lossless" for μ-law),
+  // or refused as if their header were missing. Refused like compressed AIFC files now.
+  if (tag != 1 && tag != 3) throw UnrecognizedFormat('Compressed WAV (format $tag)');
+  if (channels < 1 || sampleRate < 1 || sampleRate >= _maxSampleRate || bitDepth < 8) {
     throw const UnrecognizedFormat('WAV fmt block missing');
   }
-  final frameBytes = channels * bitDepth / 8;
+  // Samples take whole bytes: 20 bits are stored in 3 (the block size of some writers is wrong,
+  // so it is not used).
+  final frameBytes = channels * ((bitDepth + 7) ~/ 8);
   return TrackInfo(
     container: 'WAV',
-    codec: codec,
+    codec: tag == 3 ? 'PCM float' : 'PCM',
     lossless: true,
     sampleRate: sampleRate,
     channels: channels,
@@ -511,7 +518,7 @@ Future<TrackInfo> _parseAiff(ByteSource rd) async {
         // A damaged rate can be infinite or absurd: then the file is refused like one
         // without COMM, rather than failing on round().
         final rate = _extended80(d, 8);
-        sampleRate = rate.isFinite && rate < 10000000 ? rate.round() : 0;
+        sampleRate = rate.isFinite && rate < _maxSampleRate ? rate.round() : 0;
         if (form == 'AIFC' && d.length >= 22) compression = _latin1(d, 18, 22);
       }
     }
@@ -575,7 +582,7 @@ Future<TrackInfo> _parseApe(ByteSource rd) async {
         : 9216;
     bitDepth = (flags & 1) != 0 ? 8 : ((flags & 8) != 0 ? 24 : 16);
   }
-  if (channels < 1 || sampleRate < 1 || bitDepth < 8) {
+  if (channels < 1 || sampleRate < 1 || sampleRate >= _maxSampleRate || bitDepth < 8) {
     throw const UnrecognizedFormat('APE header damaged');
   }
   final samples = totalFrames > 0 ? (totalFrames - 1) * blocksPerFrame + finalBlocks : 0;
@@ -795,6 +802,11 @@ Future<TrackInfo> _parseOgg(ByteSource rd) async {
     pre = _le16(p0, 10);
   } else {
     throw const UnrecognizedFormat('Unsupported Ogg codec');
+  }
+  // FORK CHANGE (Danon): a damaged header with no channel or no rate is refused (a rate of 0
+  // made an endless length).
+  if (channels < 1 || sampleRate < 1 || sampleRate >= _maxSampleRate) {
+    throw const UnrecognizedFormat('Unreadable Ogg stream');
   }
   double? duration;
   final tail = await rd.read(rd.size - 65536 < 0 ? 0 : rd.size - 65536, 65536);
