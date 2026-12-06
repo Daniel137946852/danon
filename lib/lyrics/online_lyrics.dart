@@ -127,20 +127,34 @@ class OnlineLyricsCache {
   }
 }
 
+/// The person turned online lyrics off while a lookup was under way.
+class _Stopped implements Exception {
+  const _Stopped();
+}
+
 class OnlineLyricsFinder {
   OnlineLyricsFinder({
     required this.cache,
     required this.client,
     DateTime Function()? now,
+    bool Function()? allowed,
     this.negativeTtl = const Duration(days: 14),
     this.maxFailures = 2,
     this.cooldown = const Duration(minutes: 5),
     this.minGap = const Duration(milliseconds: 250),
-  }) : _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now,
+       _allowed = allowed ?? _always;
+
+  static bool _always() => true;
 
   final OnlineLyricsCache cache;
   final LrclibClient client;
   final DateTime Function() _now;
+
+  /// Whether lookups are still allowed (the setting). Asked before every request, so turning
+  /// online lyrics off stops a lookup under way: at most the request already sent finishes,
+  /// and what it brings is neither kept nor shown.
+  final bool Function() _allowed;
 
   /// How long "nothing found" is believed before asking again.
   final Duration negativeTtl;
@@ -192,6 +206,8 @@ class OnlineLyricsFinder {
   }
 
   Future<String?> _lookup(LrclibQuery q, String key) async {
+    // A lookup that waited its turn while the setting was turned off does not start.
+    if (!_allowed()) return null;
     final paused = _pausedUntil;
     if (paused != null) {
       if (_now().isBefore(paused)) return null;
@@ -201,11 +217,15 @@ class OnlineLyricsFinder {
     try {
       final hit = await _search(q);
       _failures = 0;
+      // Turned off while the last answer was on its way: nothing is kept or shown.
+      if (!_allowed()) return null;
       cache.write(
         key,
         CachedLyrics(found: hit != null, lrc: hit?.synced ?? '', atMs: _now().millisecondsSinceEpoch),
       );
       return hit?.synced;
+    } on _Stopped {
+      return null;
     } on LrclibUnavailable {
       if (++_failures >= maxFailures) _pausedUntil = _now().add(cooldown);
       return null;
@@ -213,6 +233,7 @@ class OnlineLyricsFinder {
   }
 
   Future<Object?> _ask(Uri uri) {
+    if (!_allowed()) throw const _Stopped();
     requests++;
     return client.getJson(uri);
   }

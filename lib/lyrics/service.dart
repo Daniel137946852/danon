@@ -33,6 +33,8 @@ class OnlineLyricsService {
       baseUrl: Platform.environment['DANON_LRCLIB_API'] ?? 'https://lrclib.net',
       userAgent: 'Danon/$appVersion',
     ),
+    // Asked before every request: turning the setting off stops a lookup under way.
+    allowed: () => enabled(),
   );
 
   /// The synced lyrics of [e] from LRCLIB, or null.
