@@ -349,6 +349,8 @@ const frenchMessages = <String, String>{
 
   // ───── why a track could not be analysed (lib/quality) ─────
   'File not found or not readable ({0}).': 'Fichier introuvable ou illisible ({0}).',
+  'Track too long or too high-resolution to analyze.':
+      'Titre trop long ou de trop haute résolution pour être analysé.',
   'Track too long or too high-resolution to analyze (not enough memory).':
       'Titre trop long ou de trop haute résolution pour être analysé (pas assez de mémoire).',
   'No audio could be decoded.': "Aucun son n'a pu être décodé.",
