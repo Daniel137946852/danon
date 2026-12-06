@@ -30,8 +30,8 @@ const frenchUi = <String, String>{
   'Power saving mode': 'Mode économie',
   'Uses as little as possible: no automatic update check and no online lyrics, the playing indicator stands still, memory goes back to Windows sooner, and the quality analysis waits. Music plays as usual.':
       "Utilise le moins possible : pas de vérification automatique des mises à jour ni de paroles en ligne, indicateur de lecture figé, mémoire rendue plus vite à Windows, analyse de qualité en attente. La musique joue comme d'habitude.",
-  'Power saving mode is on. Turn it off in Settings > General to {0}.':
-      'Le mode économie est activé. Désactivez-le dans Paramètres → Général pour {0}.',
+  'Power saving mode is on: turn it off (Settings > General) to {0}.':
+      'Mode économie activé : désactivez-le (Paramètres → Général) pour {0}.',
   'search for lyrics online': 'chercher les paroles en ligne',
   'check for updates': 'vérifier les mises à jour',
   'update Danon': 'mettre à jour Danon',
