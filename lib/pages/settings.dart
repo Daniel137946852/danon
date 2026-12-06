@@ -16,6 +16,7 @@ import '../media_session.dart';
 import '../music/eq.dart';
 import '../music/replay_gain.dart';
 import '../music/source.dart';
+import '../power_saving.dart';
 import '../plugin/installer.dart';
 import '../plugin/manifest.dart';
 import '../plugin/plugin_source.dart';
@@ -315,6 +316,9 @@ class _GeneralTab extends StatelessWidget {
                 _Section(title: l.settingsPlayback, child: const _Playback()),
                 const SizedBox(height: 28),
                 _Section(title: l.settingsEqualizer, child: const _Equalizer()),
+                // FORK CHANGE (Danon): power saving mode, see power_saving.dart.
+                const SizedBox(height: 28),
+                _Section(title: tr('Power saving'), child: const _PowerSavingCard()),
               ],
             ),
           ),
@@ -638,11 +642,70 @@ class _LyricsCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              Toggle(value: app.onlineLyrics, onChanged: app.setOnlineLyrics),
+              // FORK CHANGE: power saving mode pauses it; the switch shows that, and says why
+              // it cannot be turned on meanwhile.
+              Toggle(
+                value: app.onlineLyrics && !app.powerSaving,
+                onChanged: app.powerSaving
+                    ? (_) => powerSavingBlocked(tr('search for lyrics online'))
+                    : app.setOnlineLyrics,
+              ),
             ],
           ),
         ),
+        if (app.powerSaving && app.onlineLyrics)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: tx(
+              tr('Paused while power saving mode is on: nothing is asked online, lyrics already found are still shown.'),
+              12,
+              w: w500,
+              c: P.faint,
+              lines: null,
+              h: 1.4,
+            ),
+          ),
       ],
+    );
+  }
+}
+
+// FORK CHANGE (Danon): power saving mode (see power_saving.dart), off by default.
+class _PowerSavingCard extends StatelessWidget {
+  const _PowerSavingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tx(tr('Power saving mode'), 15, w: w700),
+                const SizedBox(height: 4),
+                tx(
+                  tr(
+                    'Uses as little as possible: no automatic update check and no online lyrics, '
+                    'the playing indicator stands still, memory goes back to Windows sooner, and '
+                    'the quality analysis waits. Music plays as usual.',
+                  ),
+                  12,
+                  w: w500,
+                  c: P.faint,
+                  lines: null,
+                  h: 1.4,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Toggle(value: app.powerSaving, onChanged: app.setPowerSaving),
+        ],
+      ),
     );
   }
 }
@@ -1149,8 +1212,9 @@ class _About extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: squircle(24, color: P.surface),
+      // FORK CHANGE: also rebuilt when power saving mode changes (it pauses the checks).
       child: ListenableBuilder(
-        listenable: u,
+        listenable: Listenable.merge([u, PowerSaving.instance]),
         builder: (context, _) => Column(
           children: [
             _line(
@@ -1166,7 +1230,11 @@ class _About extends StatelessWidget {
                       label: u.checking ? l.aboutChecking : l.aboutCheckUpdate,
                       size: BtnSize.m,
                       kind: BtnKind.secondary,
-                      onTap: u.checking ? null : () => u.check(manual: true),
+                      onTap: u.checking
+                          ? null
+                          : () => PowerSaving.on
+                                ? powerSavingBlocked(tr('check for updates'))
+                                : u.check(manual: true),
                     ),
               hint: u.statusText(l),
             ),
@@ -1175,7 +1243,13 @@ class _About extends StatelessWidget {
             _gap,
             _line(
               l.aboutAutoCheck,
-              Toggle(value: u.autoCheck, onChanged: u.setAutoCheck),
+              Toggle(
+                value: u.autoCheck && !PowerSaving.on,
+                onChanged: PowerSaving.on
+                    ? (_) => powerSavingBlocked(tr('check for updates'))
+                    : u.setAutoCheck,
+              ),
+              hint: PowerSaving.on ? tr('Paused while power saving mode is on.') : '',
             ),
             // FORK CHANGE (Danon): no "Send anonymous usage statistics" switch. Danon sends
             // nothing (analytics.dart has no ID), so the switch did nothing while saying it did.

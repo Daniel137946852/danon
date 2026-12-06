@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../music/live_spectrum.dart';
 import '../music/spectrum.dart';
 import '../music/source.dart';
+import '../power_saving.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -539,9 +540,31 @@ class _PlayingBarsState extends State<PlayingBars> {
   }
 
   void _run() {
+    // FORK CHANGE (Danon): in power saving mode the bars stand still (a playing pose, or the
+    // paused one): no clock, and no capture of the sound to animate them.
+    if (PowerSaving.on) {
+      _stop();
+      _holdPose();
+      return;
+    }
     if (_running || !_enabled) return;
     _running = true;
     _clock.add(_tick);
+  }
+
+  /// The still bars of power saving mode.
+  void _holdPose() {
+    final pose = widget.playing
+        ? List.generate(_bars, (i) => _waveLevel(i, 1))
+        : _rest();
+    _springs.positions.setAll(0, pose);
+    _painted.setAll(0, pose);
+    _repaint.notify();
+  }
+
+  void _onPowerSaving() {
+    if (!mounted) return;
+    if (PowerSaving.on || widget.playing || !_springs.settled(_rest())) _run();
   }
 
   void _stop() {
@@ -553,7 +576,8 @@ class _PlayingBarsState extends State<PlayingBars> {
   @override
   void initState() {
     super.initState();
-    if (widget.playing) _run();
+    PowerSaving.instance.addListener(_onPowerSaving);
+    if (widget.playing || PowerSaving.on) _run();
   }
 
   @override
@@ -581,6 +605,7 @@ class _PlayingBarsState extends State<PlayingBars> {
 
   @override
   void dispose() {
+    PowerSaving.instance.removeListener(_onPowerSaving);
     _stop();
     _repaint.dispose();
     super.dispose();
