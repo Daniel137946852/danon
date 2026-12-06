@@ -82,8 +82,26 @@ class AnalysisOutcome {
   return (frames: nf, rows: nr, data: out);
 }
 
-/// Decoded audio above this size (2 channels, 32-bit floats) is not analysed.
+/// Audio decoded through libmpv above this size (2 channels, 32-bit floats) is not analysed:
+/// it is written to a temporary file first, and several files are analysed at once.
 const int maxDecodedBytes = 900 * 1024 * 1024;
+
+/// Whether the file [info] describes is a WAV that [WavFile] reads where it is. Other depths
+/// (8-bit, 20-bit...) go through libmpv like any other format: until 3.2.7 they failed
+/// ("WAV depth 8 is not supported").
+bool readsInPlace(TrackInfo info) =>
+    info.container == 'WAV' &&
+    (info.codec == 'PCM'
+        ? const {16, 24, 32}.contains(info.bitDepth)
+        : info.codec == 'PCM float' && const {32, 64}.contains(info.bitDepth));
+
+/// Whether decoding the file [info] describes would make too big a temporary file. Only audio
+/// decoded through libmpv goes through one; a WAV read in place is read block by block,
+/// whatever its length (until 3.2.7 it was refused too past this size: a WAV of 45 minutes at
+/// 44.1 kHz, 20 at 96 kHz).
+bool tooBigToDecode(TrackInfo info) =>
+    !readsInPlace(info) &&
+    (info.duration ?? 0) * (info.sampleRate ?? 44100) * 2 * 4 > maxDecodedBytes;
 
 /// Analyses the file at [path]. Blocking in its decoding and measuring: call it through
 /// [analyzeInIsolate].
@@ -96,23 +114,15 @@ Future<AnalysisOutcome> analyzeFile(String path, {String? mpvLibrary}) async {
   } on FileSystemException catch (e) {
     throw AnalysisException('File not found or not readable (${e.osError?.message ?? e.message}).');
   }
-  final est = (info.duration ?? 0) * (info.sampleRate ?? 44100) * 2 * 4;
-  if (est > maxDecodedBytes) {
-    throw const AnalysisException(
-      'Track too long or too high-resolution to analyze (not enough memory).',
-    );
+  if (tooBigToDecode(info)) {
+    throw const AnalysisException('Track too long or too high-resolution to analyze.');
   }
+  final isPcmWav = readsInPlace(info);
 
   final QualityAnalysis a;
   Directory? scratch;
   WavFile? wav;
   try {
-    // Read directly when [WavFile] knows the samples; other depths (8-bit, 20-bit...) go
-    // through libmpv like any other format. They used to fail ("WAV depth 8 is not supported").
-    final isPcmWav = info.container == 'WAV' &&
-        (info.codec == 'PCM'
-            ? const {16, 24, 32}.contains(info.bitDepth)
-            : info.codec == 'PCM float' && const {32, 64}.contains(info.bitDepth));
     var source = path;
     if (!isPcmWav) {
       // A folder of its own, made by the system so its name is unique: several files are

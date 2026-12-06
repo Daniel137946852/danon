@@ -176,6 +176,10 @@ class QualityService extends ChangeNotifier {
       // supported"). They are tried again once: a new failure has another message.
       if (r.error == 'Unrecognized format' && _newlyKnown.hasMatch(r.path)) return false;
       if (r.error?.startsWith('Decoded audio is not readable: WAV depth ') ?? false) return false;
+      // Long PCM WAVs were refused as too long before 3.2.7 (that message is not used any more).
+      if (r.error == 'Track too long or too high-resolution to analyze (not enough memory).') {
+        return false;
+      }
       return !retryFailed;
     }
     // FORK CHANGE: before 3.2.7 a WAV compressed with loss (μ-law, A-law...) was judged as
