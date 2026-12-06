@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../l10n/danon.dart';
 import '../../l10n/l10n.dart';
+import '../../power_saving.dart';
 import '../../quality/ui/quality_badge.dart';
 import '../../quality/ui/quality_visuals.dart';
 import '../../quality/verdict.dart';
@@ -50,7 +51,7 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 1048),
       child: ListenableBuilder(
-        listenable: Listenable.merge([s, u, SelfUpdate.instance]),
+        listenable: Listenable.merge([s, u, SelfUpdate.instance, PowerSaving.instance]),
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -137,7 +138,9 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                                 tr('Published {0}.', [published]),
                               if (newer == null && status.isNotEmpty) status,
                               if (newer == null && status.isEmpty)
-                                u.autoCheck
+                                PowerSaving.on
+                                    ? tr('Automatic checks are paused while power saving mode is on.')
+                                    : u.autoCheck
                                     ? tr(
                                         'Danon looks for a newer version once a day. Nothing is downloaded until you ask for it.',
                                       )
@@ -161,7 +164,9 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                         icon: 'download',
                         kind: BtnKind.primary,
                         enabled: !self.busy,
-                        onTap: () => self.start(release!),
+                        onTap: () => PowerSaving.on
+                            ? powerSavingBlocked(tr('update Danon'))
+                            : self.start(release!),
                       ),
                     ] else if (newer != null)
                       Btn(
@@ -173,7 +178,9 @@ class _WhatsNewTabState extends State<WhatsNewTab> {
                       Btn(
                         label: u.checking ? l.aboutChecking : l.aboutCheckUpdate,
                         enabled: !u.checking && !self.busy,
-                        onTap: () => u.check(manual: true),
+                        onTap: () => PowerSaving.on
+                            ? powerSavingBlocked(tr('check for updates'))
+                            : u.check(manual: true),
                       ),
                   ],
                 ),
