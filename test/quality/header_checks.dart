@@ -108,5 +108,20 @@ Future<List<String>> checkNewHeaders() async {
   } on UnrecognizedFormat {
     // Refused.
   }
+  // A damaged AIFF rate, absurd (2^10 times too big) or infinite (exponent at its maximum):
+  // refused with the usual message, not taken as billions of hertz.
+  for (final (what, hi, lo) in [('absurd', 0x40, 0x48), ('infinite', 0x7f, 0xff)]) {
+    final broken = _aiff();
+    broken[12 + 8 + 8] = hi;
+    broken[12 + 8 + 9] = lo;
+    try {
+      final got = await probeAudioSource(MemoryByteSource(broken), name: 'a.aiff');
+      errors.add('AIFF $what rate: accepted (${got.sampleRate} Hz)');
+    } on UnrecognizedFormat catch (e) {
+      expect('AIFF $what rate', e.message, 'AIFF COMM block missing');
+    } catch (e) {
+      errors.add('AIFF $what rate: $e');
+    }
+  }
   return errors;
 }
