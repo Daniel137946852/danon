@@ -38,6 +38,10 @@ constexpr UINT kGiveMemoryBackAgainMs = 3 * 60 * 1000;
 // is needed again until the window is used.
 constexpr UINT_PTR kBackgroundTimer = 3;
 constexpr UINT kBackgroundDelayMs = 60 * 1000;
+// Power saving mode (Settings → General): sooner behind other windows, and more often out
+// of sight.
+constexpr UINT kPowerSavingBackgroundDelayMs = 10 * 1000;
+constexpr UINT kPowerSavingGiveBackAgainMs = 60 * 1000;
 
 void GiveMemoryBackSoon(HWND hwnd, bool out_of_sight) {
   if (out_of_sight) {
@@ -310,6 +314,9 @@ bool FlutterWindow::OnCreate() {
             const auto* keep = Lookup(*args, "keepRunning");
             const auto* on = keep ? std::get_if<bool>(keep) : nullptr;
             SetKeepRunning(on && *on);
+            const auto* saving = Lookup(*args, "powerSaving");
+            const auto* saving_on = saving ? std::get_if<bool>(saving) : nullptr;
+            power_saving_ = saving_on && *saving_on;
           }
         } else if (method == "state") {
           result->Success(flutter::EncodableValue(flutter::EncodableMap{
@@ -753,7 +760,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         KillTimer(hwnd, kGiveMemoryBackTimer);
         if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
           GiveMemoryBack();
-          SetTimer(hwnd, kGiveMemoryBackTimer, kGiveMemoryBackAgainMs, nullptr);
+          SetTimer(hwnd, kGiveMemoryBackTimer,
+                   power_saving_ ? kPowerSavingGiveBackAgainMs
+                                 : kGiveMemoryBackAgainMs,
+                   nullptr);
         }
         return 0;
       }
@@ -800,7 +810,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_ACTIVATE:
       SendWindowState(LOWORD(wparam) != WA_INACTIVE);
       if (LOWORD(wparam) == WA_INACTIVE) {
-        SetTimer(hwnd, kBackgroundTimer, kBackgroundDelayMs, nullptr);
+        SetTimer(hwnd, kBackgroundTimer,
+                 power_saving_ ? kPowerSavingBackgroundDelayMs
+                               : kBackgroundDelayMs,
+                 nullptr);
       } else {
         KillTimer(hwnd, kBackgroundTimer);
       }
