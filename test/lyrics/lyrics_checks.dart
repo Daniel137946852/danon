@@ -390,6 +390,41 @@ Future<List<String>> checkFinder() async {
     const qjp = LrclibQuery(artist: 'アーティスト', title: 'うた', album: 'Album', durationSec: 200);
     r.expect(await f.find(qjp) == jp, 'unicode lyrics come back intact');
     r.expect(f.cache.read(qjp.key)?.lrc == jp, 'and are cached intact');
+
+    trace('step 13');
+
+    // 13. turned off during a lookup: no further request, nothing kept or shown, and a lookup
+    // waiting its turn does not start. (Until 3.2.8 the lookup under way went through its
+    // remaining tries: up to 2 more requests after the setting was off.)
+    reset();
+    var on = true;
+    final stopper = OnlineLyricsFinder(
+      cache: OnlineLyricsCache(p.join(tmp.path, 'c${n++}')),
+      client: LrclibClient(baseUrl: fake.base, userAgent: 'Danon/test', timeout: const Duration(seconds: 3)),
+      now: () => clock,
+      allowed: () => on,
+      minGap: Duration.zero,
+    );
+    final arrived = Completer<void>();
+    fake.handler = (req) async {
+      if (!arrived.isCompleted) arrived.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // The exact match would succeed: it must not be shown once the setting is off.
+      await _Fake.json(req, req.uri.path == '/api/get' ? _rec() : <Object?>[]);
+    };
+    const qa = LrclibQuery(artist: 'Artist', title: 'Song', album: 'Album', durationSec: 200);
+    const qb = LrclibQuery(artist: 'Artist', title: 'Next Song', album: 'Album', durationSec: 200);
+    final first = stopper.find(qa);
+    final waiting = stopper.find(qb); // queued behind the first one
+    await arrived.future;
+    on = false;
+    final results = await Future.wait([first, waiting]);
+    r.expect(results.every((e) => e == null), 'turned off: nothing is returned (${results.map((e) => e == null ? 'null' : 'lyrics')})');
+    r.expect(stopper.requests == 1 && fake.paths.length == 1, 'turned off: only the request already sent went out (${fake.paths})');
+    r.expect(stopper.cache.read(qa.key) == null && stopper.cache.read(qb.key) == null, 'turned off: nothing is remembered');
+    on = true;
+    fake.handler = (req) => _Fake.json(req, _rec(title: req.uri.queryParameters['track_name'] ?? ''));
+    r.expect(await stopper.find(qa) != null, 'turned on again: the track is looked up normally');
   } finally {
     await fake.stop();
     tmp.deleteSync(recursive: true);
