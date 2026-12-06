@@ -1,3 +1,9 @@
+> **Danon** is a modified version of YesPlayMusic 3.1.1 (GPL-3.0), for Windows. Everything below
+> is YesPlayMusic's own README; what Danon adds and changes is in the English
+> [`README.md`](README.md) and [`FORK-CHANGES.md`](FORK-CHANGES.md).
+
+---
+
 <div align="center">
 
 # YesPlayMusic

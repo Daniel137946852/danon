@@ -20,7 +20,11 @@ waits for the old one), `41f622c` (selection in search fields).
   GA4 property.
 - `lib/pages/settings.dart` (since 3.2.5, the author's decision): the About page no longer
   shows "Send anonymous usage statistics". The switch was on and did nothing, while saying
-  that statistics were sent. The rest of `analytics.dart` is left as upstream wrote it.
+  that statistics were sent.
+- `lib/analytics.dart` `start()` (since 3.2.6): with no ID it stops there. Upstream still made
+  up a random client ID and rewrote `analytics.json` (ID and session count) at every start,
+  for nothing; that file, left by earlier versions, is deleted. The rest of the file is left
+  as upstream wrote it (every `event()` already returns at once without an ID).
 
 ## Updates
 
@@ -145,7 +149,10 @@ of 3.98 and later, or the older single header, also behind an ID3v2 tag), which 
 not. `service.dart` analyses once more the AIFF and APE files an earlier version refused as
 "Unrecognized format". Checked: AIFF and AIFC copies of real WAV files give the same verdict
 and measures as the WAV (`test/quality/header_checks.dart` for the headers). APE was only
-checked on headers built for the test: no real APE file was at hand.
+checked on headers built for the test: no real APE file was at hand. Since 3.2.6 a damaged
+AIFF sample rate (absurd or infinite) is refused like a missing COMM chunk: before, the power of
+two was computed with integers, which wrapped around, and such a file was taken as
+9223372036854775807 Hz.
 
 ## Added: likes and playlists for local files
 

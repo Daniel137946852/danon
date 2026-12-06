@@ -1,3 +1,7 @@
+> **Danon:** this is YesPlayMusic's security policy, kept as it is. For what differs in Danon
+> (no usage statistics, its own verified updater instead of WinSparkle) see the English
+> [`SECURITY.md`](SECURITY.md) and [`FORK-CHANGES.md`](FORK-CHANGES.md).
+
 # 安全说明
 
 [English](SECURITY.md) | 简体中文
