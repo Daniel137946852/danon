@@ -1,5 +1,21 @@
 [
   {
+    "version": "3.2.8",
+    "date": "2026-12-06",
+    "summary": "Turning online lyrics off now stops them at once, even in the middle of a search.",
+    "fr": { "summary": "Couper les paroles en ligne les arrête maintenant tout de suite, même au milieu d'une recherche." },
+    "fixed": [
+      {
+        "title": "Online lyrics stop at once",
+        "text": "When you turned \"Search online for missing lyrics\" off while a search was under way, that search still made its last tries (up to two more requests for the same song). Now nothing more is asked once the switch is off, and what was still on its way is neither kept nor shown.",
+        "fr": {
+          "title": "Les paroles en ligne s'arrêtent tout de suite",
+          "text": "Si on coupait « Chercher en ligne les paroles manquantes » pendant une recherche, celle-ci faisait encore ses derniers essais (jusqu'à deux requêtes de plus pour le même titre). Maintenant, plus rien n'est demandé dès que l'interrupteur est coupé, et ce qui arrivait encore n'est ni gardé ni affiché."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.7",
     "date": "2026-12-06",
     "summary": "Long WAV files and 8-bit or 20-bit ones get their quality analysis, and a WAV compressed with loss is no longer called lossless.",
