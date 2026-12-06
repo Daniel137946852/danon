@@ -368,6 +368,7 @@ const frenchMessages = <String, String>{
   'AIFF signature missing': 'Signature AIFF absente',
   'AIFF COMM block missing': "Bloc COMM de l'AIFF absent",
   'Compressed AIFF ({0})': 'AIFF compressé avec perte ({0})',
+  'Compressed WAV (format {0})': 'WAV compressé (format {0})',
   'APE signature missing': 'Signature APE absente',
   'APE header damaged': 'En-tête APE abîmé',
   'moov box missing': 'Bloc moov absent',
