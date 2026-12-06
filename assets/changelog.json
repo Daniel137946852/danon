@@ -2,9 +2,17 @@
   {
     "version": "3.2.7",
     "date": "2026-12-06",
-    "summary": "8-bit and 20-bit WAV files get their quality analysis, and a WAV compressed with loss is no longer called lossless.",
-    "fr": { "summary": "Les WAV en 8 et 20 bits ont maintenant leur analyse de qualité, et un WAV compressé avec perte n'est plus déclaré lossless." },
+    "summary": "Long WAV files and 8-bit or 20-bit ones get their quality analysis, and a WAV compressed with loss is no longer called lossless.",
+    "fr": { "summary": "Les longs WAV et ceux en 8 ou 20 bits ont maintenant leur analyse de qualité, et un WAV compressé avec perte n'est plus déclaré lossless." },
     "fixed": [
+      {
+        "title": "Long WAV files",
+        "text": "A WAV of more than about 45 minutes (20 at 96 kHz) was refused as too long. It is analysed now: Danon reads it a piece at a time, so its length does not matter. Those refused before are analysed again by themselves.",
+        "fr": {
+          "title": "Longs WAV",
+          "text": "Un WAV de plus de 45 minutes environ (20 à 96 kHz) était refusé comme trop long. Il est analysé maintenant : Danon le lit morceau par morceau, sa longueur ne compte donc pas. Ceux qui avaient été refusés sont réanalysés tout seuls."
+        }
+      },
       {
         "title": "WAV files the analysis could not read",
         "text": "WAV files in 8 or 20 bits were refused by the quality analysis (\"Decoded audio is not readable\"). They are analysed now, those refused before too.",
