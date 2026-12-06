@@ -91,13 +91,11 @@ class NoBars extends ScrollBehavior {
 /// A toast for placeholder actions like copying a link.
 final ValueNotifier<String?> toast = ValueNotifier(null);
 Timer? _toastTimer;
-void showToast(String s) {
+// FORK CHANGE: [duration] lets a longer sentence (power saving notes) stay long enough to read.
+void showToast(String s, {Duration duration = const Duration(milliseconds: 1800)}) {
   toast.value = s;
   _toastTimer?.cancel();
-  _toastTimer = Timer(
-    const Duration(milliseconds: 1800),
-    () => toast.value = null,
-  );
+  _toastTimer = Timer(duration, () => toast.value = null);
 }
 
 // ───────────── Empty state (Sketch final · empty state v30) ─────────────

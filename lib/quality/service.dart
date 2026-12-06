@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import '../backup/relink.dart';
 import '../log.dart';
 import '../music/local/local_source.dart';
+import '../power_saving.dart';
 import '../settings_file.dart';
 import '../state.dart';
 import 'analysis.dart';
@@ -59,6 +60,10 @@ class QualityService extends ChangeNotifier {
 
   /// Analyse the library in the background (can be turned off).
   bool enabled = true;
+
+  /// FORK CHANGE: whether analyses run now: [enabled], and power saving mode off (it lets what
+  /// is under way finish and starts nothing new).
+  bool get active => enabled && !PowerSaving.on;
 
   AppState? _app;
   QualityStore? _store;
@@ -134,7 +139,14 @@ class QualityService extends ChangeNotifier {
     }
     unawaited(_cleanTempFiles());
     app.addListener(_onApp);
+    PowerSaving.instance.addListener(_onPowerSaving);
     _onApp();
+    notifyListeners();
+  }
+
+  /// Power saving mode turned off: what waited is analysed now.
+  void _onPowerSaving() {
+    if (!PowerSaving.on && enabled) _enqueueMissing();
     notifyListeners();
   }
 
@@ -206,7 +218,7 @@ class QualityService extends ChangeNotifier {
   }
 
   void _pump() {
-    if (!enabled) return;
+    if (!active) return;
     while (_workers < concurrency && _queue.isNotEmpty) {
       _workers++;
       unawaited(_work());
@@ -215,7 +227,7 @@ class QualityService extends ChangeNotifier {
 
   Future<void> _work() async {
     try {
-      while (enabled && _queue.isNotEmpty) {
+      while (active && _queue.isNotEmpty) {
         final path = _queue.removeFirst();
         _queued.remove(path);
         _running.add(path);
@@ -385,6 +397,9 @@ class QualityService extends ChangeNotifier {
 
   /// Analyses these files again (after the user asks).
   void analyzeAgain(Iterable<String> paths) {
+    // FORK CHANGE: not in power saving mode, where the old result would go and no new one come
+    // (the buttons say why).
+    if (PowerSaving.on) return;
     for (final p in paths) {
       if (_entries.containsKey(p)) {
         _records.remove(p);
@@ -397,6 +412,7 @@ class QualityService extends ChangeNotifier {
 
   /// Analyses the files that failed again.
   void retryFailed() {
+    if (PowerSaving.on) return; // FORK CHANGE: waits for power saving mode to be off
     _enqueueMissing(retryFailed: true);
     notifyListeners();
   }
@@ -455,6 +471,8 @@ class QualityService extends ChangeNotifier {
 
   /// Analyses the whole library again.
   Future<void> analyzeEverything() async {
+    // FORK CHANGE: not in power saving mode (every result would go and none come back).
+    if (PowerSaving.on) return;
     _records = {};
     await _store?.clearSpectrograms();
     _enqueueMissing();

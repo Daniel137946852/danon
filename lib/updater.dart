@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 
 import 'l10n/l10n.dart';
 import 'net/proxy.dart';
+import 'power_saving.dart';
 import 'settings_file.dart';
 import 'state.dart';
 import 'system.dart';
@@ -84,12 +85,15 @@ class Updater extends ChangeNotifier {
         autoCheck = j['autoCheck'] as bool;
       }
     } catch (_) {}
+    // FORK CHANGE: power saving mode stops the automatic checks while it is on.
+    PowerSaving.instance.addListener(_schedule);
     _schedule();
   }
 
   void _schedule() {
     _timer?.cancel();
-    if (!autoCheck) return;
+    _timer = null;
+    if (!autoCheck || PowerSaving.on) return;
     // Check once shortly after launch, then once a day
     _timer = Timer(const Duration(seconds: 30), () {
       check();
@@ -110,6 +114,8 @@ class Updater extends ChangeNotifier {
   /// is then shown on the settings page.
   Future<void> check({bool manual = false}) async {
     if (checking) return;
+    // FORK CHANGE: nothing automatic in power saving mode (the buttons say why they wait).
+    if (!manual && PowerSaving.on) return;
     checking = true;
     if (manual) _statusKind = 'checking';
     notifyListeners();

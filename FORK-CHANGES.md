@@ -288,6 +288,38 @@ over the running program and restarts. It replaces upstream's installer-based up
 - `test/update/`, `tool/update_check.dart`: which releases are accepted, a fake download
   server, hostile zips, rollback, cleanup, and the hand-over between two processes.
 
+## Added: power saving mode (optional, since 3.2.8)
+
+One switch, off by default (Settings > General > "Power saving"), that makes Danon use as
+little as it can without changing what plays. The settings it overrides keep their own values
+and apply again once it is off; trying one of the paused things meanwhile shows a toast that
+says why it waits ("Power saving mode is on: turn it off (Settings > General) to ...").
+Plugins are not touched (they are music sources). `lib/shell.dart` `ToastView`: a toast is at
+least 36 high instead of exactly, with up to two lines, so such a sentence is not cut off (a
+one-line toast looks as before).
+
+- `lib/power_saving.dart` (new): the `PowerSaving` notifier and the toast. `lib/state.dart`:
+  the `powerSaving` setting in prefs.json (so backups carry it); lyrics of local tracks not
+  found while it was on are looked up again once it is off.
+- No network of its own: `lib/updater.dart` stops the automatic checks (the buttons "Check for
+  updates" and "Update now" in About and What's New say why they wait);
+  `lib/lyrics/service.dart` and `online_lyrics.dart` ask nothing online (lyrics already found
+  are still read from the disk, at once and without queueing).
+- `lib/pages/common.dart` `PlayingBars`: the indicator stands still in a playing pose (or the
+  paused one): off the 60 Hz `FrameClock`, so the sound is no longer captured for it either
+  (`LiveSpectrum` stops capturing a few seconds after the last request).
+- `windows/runner/flutter_window.cpp`: memory goes back to Windows after 10 s behind other
+  windows instead of a minute, and every minute instead of every 3 while out of sight (the
+  flag comes with the window "prefs" from `lib/shell.dart`).
+- `lib/quality/service.dart`: `active` = enabled and not in power saving mode; what is under
+  way finishes, nothing new starts, and "Analyze again", "Retry failed" and "Analyze
+  everything again" wait (they would drop results with nothing to replace them); the Lab and
+  the detail dialog say why.
+- `lib/pages/settings.dart`, `lib/quality/ui/`, `lib/whatsnew/ui/whats_new_tab.dart`: the
+  switch, and the switches it pauses shown as off with a line saying so. `lib/ui/misc.dart`
+  `showToast` takes a duration (4 s for these sentences).
+- `test/app/power_saving_test.dart`, `test/lyrics/lyrics_checks.dart` (step 14).
+
 ## Added: online lyrics for local tracks (optional)
 
 Upstream reads `.lrc` files next to the tracks and timestamped lyrics in the tags. Danon adds,
@@ -305,6 +337,11 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
   cleaned of "(Remastered)", "- Radio Edit", "feat. X"), its artist and its length (within
   3 s) agree with the track. Only synced lyrics are used (plain text is ignored, as upstream
   does for lyrics in tags). Turning the switch off stops lookups and hides what was fetched.
+  Since 3.2.8 the switch is asked before every request: turned off during a lookup, at most the
+  request already sent finishes, what it brings is neither kept nor shown, and a lookup waiting
+  its turn (the next track) does not start. Before, the lookup under way went through its
+  remaining tries (measured against a slow local fake server: 2 more requests after the switch
+  was off).
 - `lib/lyrics/` (new, pure Dart except `service`): `lrclib` (addresses, reading answers,
   choosing), `online_lyrics` (HTTP client, disk cache, finder), `service`.
 - `lib/music/local/local_source.dart`: `lyrics()` asks the hook `LocalSource.onlineLyrics`

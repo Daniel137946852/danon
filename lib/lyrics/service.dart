@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import '../log.dart';
 import '../music/local/local_source.dart';
 import '../music/models.dart' as m;
+import '../power_saving.dart';
 import '../state.dart';
 import '../version.dart';
 import 'lrclib.dart';
@@ -33,6 +34,9 @@ class OnlineLyricsService {
       baseUrl: Platform.environment['DANON_LRCLIB_API'] ?? 'https://lrclib.net',
       userAgent: 'Danon/$appVersion',
     ),
+    // Asked before every request: turning the setting off, or power saving mode on, stops a
+    // lookup under way. Lyrics found before are still read from the disk in power saving mode.
+    allowed: () => enabled() && !PowerSaving.on,
   );
 
   /// The synced lyrics of [e] from LRCLIB, or null.

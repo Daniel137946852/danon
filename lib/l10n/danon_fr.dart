@@ -25,6 +25,25 @@ const frenchUi = <String, String>{
   'Cancel': 'Annuler',
   'Try again': 'Réessayer',
 
+  // ───── power saving mode (lib/power_saving.dart) ─────
+  'Power saving': "Économie d'énergie",
+  'Power saving mode': 'Mode économie',
+  'Uses as little as possible: no automatic update check and no online lyrics, the playing indicator stands still, memory goes back to Windows sooner, and the quality analysis waits. Music plays as usual.':
+      "Utilise le moins possible : pas de vérification automatique des mises à jour ni de paroles en ligne, indicateur de lecture figé, mémoire rendue plus vite à Windows, analyse de qualité en attente. La musique joue comme d'habitude.",
+  'Power saving mode is on: turn it off (Settings > General) to {0}.':
+      'Mode économie activé : désactivez-le (Paramètres → Général) pour {0}.',
+  'search for lyrics online': 'chercher les paroles en ligne',
+  'check for updates': 'vérifier les mises à jour',
+  'update Danon': 'mettre à jour Danon',
+  'analyse the audio quality': 'analyser la qualité audio',
+  'Paused while power saving mode is on.': 'En pause tant que le mode économie est activé.',
+  'Paused while power saving mode is on: nothing is asked online, lyrics already found are still shown.':
+      'En pause tant que le mode économie est activé : rien n\'est demandé en ligne, les paroles déjà trouvées restent affichées.',
+  'Paused while power saving mode is on: new tracks are analysed once it is off.':
+      'En pause tant que le mode économie est activé : les nouveaux titres seront analysés quand il sera désactivé.',
+  'Automatic checks are paused while power saving mode is on.':
+      'Les vérifications automatiques sont en pause tant que le mode économie est activé.',
+
   // ───── audio quality ─────
   'Analyze the library in the background': 'Analyser la bibliothèque en arrière-plan',
   'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.':

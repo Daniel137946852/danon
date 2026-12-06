@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../l10n/danon.dart';
 import '../../music/local/local_source.dart';
+import '../../power_saving.dart';
 import '../../theme.dart';
 import '../../ui.dart';
 import '../../ui/settings_blocks.dart';
@@ -97,14 +98,23 @@ class _QualityLabTabState extends State<QualityLabTab> {
               SettingsBlock(
                 tr('Audio quality'),
                 children: [
+                  // FORK CHANGE: power saving mode pauses the analysis; the switch shows it,
+                  // and what would start one says why it waits.
                   SettingsRow(
                     tr('Analyze the library in the background'),
-                    Toggle(value: q.enabled, onChanged: q.setEnabled),
-                    hint: tr(
-                      'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.',
+                    Toggle(
+                      value: q.active,
+                      onChanged: PowerSaving.on
+                          ? (_) => powerSavingBlocked(tr('analyse the audio quality'))
+                          : q.setEnabled,
                     ),
+                    hint: PowerSaving.on
+                        ? tr('Paused while power saving mode is on: new tracks are analysed once it is off.')
+                        : tr(
+                            'Reads each local track once to measure its real quality: spectrum, lowpass cutoff, bit depth, dynamics. Nothing leaves your computer.',
+                          ),
                   ),
-                  if (q.busy || q.issue != null)
+                  if ((q.busy && q.active) || q.issue != null)
                     _progress(q),
                   SizedBox(
                     height: 72,
@@ -114,14 +124,18 @@ class _QualityLabTabState extends State<QualityLabTab> {
                           label: tr('Analyze everything again'),
                           size: BtnSize.m,
                           enabled: s.total > 0,
-                          onTap: q.analyzeEverything,
+                          onTap: () => PowerSaving.on
+                              ? powerSavingBlocked(tr('analyse the audio quality'))
+                              : q.analyzeEverything(),
                         ),
                         if (s.failed > 0) ...[
                           const SizedBox(width: 10),
                           Btn(
                             label: tr('Retry {0} failed', [s.failed]),
                             size: BtnSize.m,
-                            onTap: q.retryFailed,
+                            onTap: () => PowerSaving.on
+                                ? powerSavingBlocked(tr('analyse the audio quality'))
+                                : q.retryFailed(),
                           ),
                         ],
                       ],
@@ -188,7 +202,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (q.busy)
+          if (q.busy && q.active)
             tx(
               tr('Analyzing: {0} of {1} tracks done', [done, total]),
               13,
@@ -196,7 +210,7 @@ class _QualityLabTabState extends State<QualityLabTab> {
               c: P.muted,
               tnum: true,
             ),
-          if (q.busy && total > 0) ...[
+          if (q.busy && q.active && total > 0) ...[
             const SizedBox(height: 8),
             Container(
               height: 4,

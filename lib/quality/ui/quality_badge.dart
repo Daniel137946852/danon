@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../data.dart';
 import '../../l10n/danon.dart';
+import '../../power_saving.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../ui.dart';
@@ -191,7 +192,9 @@ class _QualityDetailState extends State<QualityDetail> {
           Btn(
             label: tr('Analyze now'),
             size: BtnSize.m,
-            onTap: () => q.analyzeAgain([widget.path]),
+            onTap: () => PowerSaving.on
+              ? powerSavingBlocked(tr('analyse the audio quality'))
+              : q.analyzeAgain([widget.path]),
           ),
         ],
       );
@@ -213,7 +216,9 @@ class _QualityDetailState extends State<QualityDetail> {
           Btn(
             label: tr('Try again'),
             size: BtnSize.m,
-            onTap: () => q.analyzeAgain([widget.path]),
+            onTap: () => PowerSaving.on
+              ? powerSavingBlocked(tr('analyse the audio quality'))
+              : q.analyzeAgain([widget.path]),
           ),
         ],
       );
@@ -390,7 +395,9 @@ class _QualityDetailState extends State<QualityDetail> {
         Btn(
           label: tr('Analyze again'),
           size: BtnSize.m,
-          onTap: () => q.analyzeAgain([widget.path]),
+          onTap: () => PowerSaving.on
+              ? powerSavingBlocked(tr('analyse the audio quality'))
+              : q.analyzeAgain([widget.path]),
         ),
       ],
     );
