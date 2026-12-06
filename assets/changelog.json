@@ -2,8 +2,18 @@
   {
     "version": "3.2.8",
     "date": "2026-12-06",
-    "summary": "Turning online lyrics off now stops them at once, even in the middle of a search.",
-    "fr": { "summary": "Couper les paroles en ligne les arrête maintenant tout de suite, même au milieu d'une recherche." },
+    "summary": "A power saving mode, and online lyrics that stop at once when turned off.",
+    "fr": { "summary": "Un mode économie, et des paroles en ligne qui s'arrêtent tout de suite quand on les coupe." },
+    "new": [
+      {
+        "title": "Power saving mode",
+        "text": "Settings > General > Power saving: one switch to use as little as possible. Danon then checks for updates only when asked to, asks nothing online for lyrics (those already found stay), keeps the playing indicator still, gives memory back to Windows sooner, and lets the quality analysis wait. Music plays as usual. Trying one of these things meanwhile says why it waits.",
+        "fr": {
+          "title": "Mode économie",
+          "text": "Paramètres → Général → Économie d'énergie : un seul interrupteur pour utiliser le moins possible. Danon ne vérifie alors plus les mises à jour tout seul, ne demande plus de paroles en ligne (celles déjà trouvées restent), garde l'indicateur de lecture immobile, rend la mémoire plus vite à Windows et laisse l'analyse de qualité attendre. La musique joue comme d'habitude. Si on essaie l'une de ces choses pendant ce temps, un message explique pourquoi elle attend."
+        }
+      }
+    ],
     "fixed": [
       {
         "title": "Online lyrics stop at once",
