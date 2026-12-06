@@ -1,7 +1,49 @@
 [
   {
+    "version": "3.2.7",
+    "date": "2026-12-06",
+    "summary": "8-bit and 20-bit WAV files get their quality analysis, and a WAV compressed with loss is no longer called lossless.",
+    "fr": { "summary": "Les WAV en 8 et 20 bits ont maintenant leur analyse de qualité, et un WAV compressé avec perte n'est plus déclaré lossless." },
+    "fixed": [
+      {
+        "title": "WAV files the analysis could not read",
+        "text": "WAV files in 8 or 20 bits were refused by the quality analysis (\"Decoded audio is not readable\"). They are analysed now, those refused before too.",
+        "fr": {
+          "title": "WAV que l'analyse ne savait pas lire",
+          "text": "Les WAV en 8 ou 20 bits étaient refusés par l'analyse de qualité (« Le son décodé est illisible »). Ils sont analysés maintenant, ceux qui avaient été refusés aussi."
+        }
+      },
+      {
+        "title": "Compressed WAV files",
+        "text": "A WAV can also hold sound compressed with loss (μ-law, A-law, ADPCM, even MP3). Such a file could be called \"Authentic lossless\". It is now refused with a clear reason, like a compressed AIFF, and those already analysed are checked again.",
+        "fr": {
+          "title": "WAV compressés",
+          "text": "Un WAV peut aussi contenir du son compressé avec perte (μ-law, A-law, ADPCM, voire du MP3). Un tel fichier pouvait être déclaré « Lossless authentique ». Il est maintenant refusé avec une raison claire, comme un AIFF compressé, et ceux déjà analysés sont revérifiés."
+        }
+      },
+      {
+        "title": "Damaged headers",
+        "text": "A WAV, APE or Ogg file whose header gives an impossible sample rate (zero, or billions of hertz) is refused instead of being analysed with absurd figures.",
+        "fr": {
+          "title": "En-têtes abîmés",
+          "text": "Un fichier WAV, APE ou Ogg dont l'en-tête donne une fréquence impossible (zéro, ou des milliards de hertz) est refusé au lieu d'être analysé avec des chiffres absurdes."
+        }
+      }
+    ],
+    "changed": [
+      {
+        "title": "License in the download",
+        "text": "The Danon zip now includes LICENSE.txt, the text of the GPL-3.0 license that Danon, like YesPlayMusic, is published under.",
+        "fr": {
+          "title": "Licence dans le téléchargement",
+          "text": "Le zip de Danon contient maintenant LICENSE.txt, le texte de la licence GPL-3.0 sous laquelle Danon, comme YesPlayMusic, est publié."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.6",
-    "date": "2026-12-05",
+    "date": "2026-12-06",
     "summary": "The song left paused shows its lyrics right after start, and Danon no longer keeps a statistics file it had no use for.",
     "fr": { "summary": "Le titre laissé en pause affiche ses paroles dès le démarrage, et Danon ne garde plus un fichier de statistiques qui ne lui servait à rien." },
     "fixed": [
