@@ -484,7 +484,8 @@ double _extended80(Uint8List b, int o) {
     mantissa = mantissa * 256 + b[o + 2 + i];
   }
   if (exponent == 0 && mantissa == 0) return 0;
-  final v = mantissa * math.pow(2, exponent - 16383 - 63);
+  // 2.0, not 2: with two ints a large power wraps around instead of growing.
+  final v = mantissa * math.pow(2.0, exponent - 16383 - 63);
   return (b[o] & 0x80) != 0 ? -v : v;
 }
 
@@ -507,7 +508,10 @@ Future<TrackInfo> _parseAiff(ByteSource rd) async {
         channels = _be16(d, 0);
         frames = _be32(d, 2) & 0xFFFFFFFF;
         bitDepth = _be16(d, 6);
-        sampleRate = _extended80(d, 8).round();
+        // A damaged rate can be infinite or absurd: then the file is refused like one
+        // without COMM, rather than failing on round().
+        final rate = _extended80(d, 8);
+        sampleRate = rate.isFinite && rate < 10000000 ? rate.round() : 0;
         if (form == 'AIFC' && d.length >= 22) compression = _latin1(d, 18, 22);
       }
     }

@@ -20,7 +20,11 @@ waits for the old one), `41f622c` (selection in search fields).
   GA4 property.
 - `lib/pages/settings.dart` (since 3.2.5, the author's decision): the About page no longer
   shows "Send anonymous usage statistics". The switch was on and did nothing, while saying
-  that statistics were sent. The rest of `analytics.dart` is left as upstream wrote it.
+  that statistics were sent.
+- `lib/analytics.dart` `start()` (since 3.2.6): with no ID it stops there. Upstream still made
+  up a random client ID and rewrote `analytics.json` (ID and session count) at every start,
+  for nothing; that file, left by earlier versions, is deleted. The rest of the file is left
+  as upstream wrote it (every `event()` already returns at once without an ID).
 
 ## Updates
 
@@ -145,7 +149,10 @@ of 3.98 and later, or the older single header, also behind an ID3v2 tag), which 
 not. `service.dart` analyses once more the AIFF and APE files an earlier version refused as
 "Unrecognized format". Checked: AIFF and AIFC copies of real WAV files give the same verdict
 and measures as the WAV (`test/quality/header_checks.dart` for the headers). APE was only
-checked on headers built for the test: no real APE file was at hand.
+checked on headers built for the test: no real APE file was at hand. Since 3.2.6 a damaged
+AIFF sample rate (absurd or infinite) is refused like a missing COMM chunk: before, the power of
+two was computed with integers, which wrapped around, and such a file was taken as
+9223372036854775807 Hz.
 
 ## Added: likes and playlists for local files
 
@@ -463,6 +470,17 @@ characters even where long paths are turned on (`LongPathsEnabled`): listing a d
 failed, the scan skipped it as unreadable, and its songs were missing without a word. With it
 they are listed, read, analysed (mpv opens them) and played. Where Windows does not allow long
 paths nothing changes. Checked on a copy of the 3.2.3 build with paths of 500 characters.
+
+## Fixed: no lyrics for the song left paused (since 3.2.6)
+
+`lib/state.dart` (`hydrateLocalLibrary`, `_loadRestoredLyrics`): at start, upstream loaded the
+lyrics of the song restored from last time only when Play was pressed, or when the first scan
+found a change in the library. After an ordinary start (library unchanged) Now Playing showed an
+empty lyrics area and the bar no line until Play; after a start where something had changed they
+were there: it looked random. The lyrics are now loaded as soon as the library index is read, as
+upstream already did after a change. With online lyrics on, a song without lyrics of its own and
+not looked up yet can be looked up at start (only that one song, as when it is played). Test in
+`test/app/restored_lyrics_test.dart`.
 
 ## Changed: searches of local songs
 

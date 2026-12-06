@@ -1,3 +1,16 @@
+> **Danon:** this is YesPlayMusic's security policy, kept as it is. Where Danon differs (see
+> [`FORK-CHANGES.md`](FORK-CHANGES.md)):
+>
+> - **No usage statistics** are sent or kept: the Google Analytics ID is empty, nothing is
+>   written for it, and the switch in Settings → About is gone. The last point under
+>   "The app" below does not apply.
+> - **Updates (Windows):** WinSparkle is removed. Danon's own updater only accepts this
+>   repository's release zip, after checking its published SHA-256 and size, and only after
+>   "Update now" is clicked. The update check asks this repository's latest release once after
+>   start and then daily; it can be turned off in Settings → About.
+> - Plugins are handled as in YesPlayMusic (the table below), with the fixes listed in
+>   `FORK-CHANGES.md` (links, plugin updates, MCP server).
+
 # Security
 
 English | [简体中文](SECURITY.zh-CN.md)

@@ -1,5 +1,31 @@
 [
   {
+    "version": "3.2.6",
+    "date": "2026-12-05",
+    "summary": "The song left paused shows its lyrics right after start, and Danon no longer keeps a statistics file it had no use for.",
+    "fr": { "summary": "Le titre laissé en pause affiche ses paroles dès le démarrage, et Danon ne garde plus un fichier de statistiques qui ne lui servait à rien." },
+    "fixed": [
+      {
+        "title": "Lyrics of the paused song",
+        "text": "After starting Danon, the song left paused last time often showed no lyrics (empty in Now Playing, no line in the bar) until you pressed Play. They are there right away now.",
+        "fr": {
+          "title": "Paroles du titre en pause",
+          "text": "Au démarrage de Danon, le titre laissé en pause la dernière fois n'affichait souvent pas ses paroles (vide dans « Lecture en cours », pas de ligne dans la barre) tant qu'on n'appuyait pas sur Lecture. Elles sont là tout de suite maintenant."
+        }
+      }
+    ],
+    "changed": [
+      {
+        "title": "No statistics file",
+        "text": "Danon never sent statistics, but it still made up a random ID at first start and saved it, with a count of starts, in analytics.json. It no longer does, and that file is deleted.",
+        "fr": {
+          "title": "Plus de fichier de statistiques",
+          "text": "Danon n'a jamais envoyé de statistiques, mais il inventait encore un identifiant au hasard au premier démarrage et l'enregistrait, avec le nombre de démarrages, dans analytics.json. Ce n'est plus le cas, et ce fichier est supprimé."
+        }
+      }
+    ]
+  },
+  {
     "version": "3.2.5",
     "date": "2026-12-05",
     "summary": "The About page no longer shows a statistics switch that did nothing.",

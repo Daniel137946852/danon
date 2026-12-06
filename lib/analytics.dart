@@ -12,6 +12,8 @@
 // search terms or file paths.
 // Can be turned off in Settings → About. Only sent from release builds with the ID below set;
 // never sent from debug builds or tests.
+// FORK CHANGE (Danon): the ID is empty, so nothing is sent or stored, and the switch in About
+// is gone (see FORK-CHANGES.md, Privacy).
 
 import 'dart:async';
 import 'dart:convert';
@@ -70,6 +72,16 @@ class Analytics extends ChangeNotifier {
 
   /// [snapshot] extra events sent once a day (settings, plugin list).
   Future<void> start({List<AnalyticsEvent> Function()? snapshot}) async {
+    // FORK CHANGE (Danon): without a measurement ID nothing can ever be sent, so nothing is
+    // kept either. Upstream still made up a client ID and rewrote analytics.json (with a
+    // session count) at every start; the file an earlier version left is removed.
+    if (_measurementId.isEmpty) {
+      enabled = false;
+      try {
+        await File(_file).delete();
+      } catch (_) {}
+      return;
+    }
     _snapshot = snapshot;
     try {
       final j = jsonDecode(await File(_file).readAsString());
