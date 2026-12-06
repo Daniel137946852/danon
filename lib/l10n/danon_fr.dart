@@ -349,6 +349,8 @@ const frenchMessages = <String, String>{
 
   // ───── why a track could not be analysed (lib/quality) ─────
   'File not found or not readable ({0}).': 'Fichier introuvable ou illisible ({0}).',
+  'Track too long or too high-resolution to analyze.':
+      'Titre trop long ou de trop haute résolution pour être analysé.',
   'Track too long or too high-resolution to analyze (not enough memory).':
       'Titre trop long ou de trop haute résolution pour être analysé (pas assez de mémoire).',
   'No audio could be decoded.': "Aucun son n'a pu être décodé.",
@@ -368,6 +370,7 @@ const frenchMessages = <String, String>{
   'AIFF signature missing': 'Signature AIFF absente',
   'AIFF COMM block missing': "Bloc COMM de l'AIFF absent",
   'Compressed AIFF ({0})': 'AIFF compressé avec perte ({0})',
+  'Compressed WAV (format {0})': 'WAV compressé (format {0})',
   'APE signature missing': 'Signature APE absente',
   'APE header damaged': 'En-tête APE abîmé',
   'moov box missing': 'Bloc moov absent',

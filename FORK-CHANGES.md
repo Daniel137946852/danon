@@ -154,6 +154,24 @@ AIFF sample rate (absurd or infinite) is refused like a missing COMM chunk: befo
 two was computed with integers, which wrapped around, and such a file was taken as
 9223372036854775807 Hz.
 
+Since 3.2.7 a WAV is only taken as lossless when it holds PCM or float samples: μ-law, A-law,
+ADPCM, MP3 and other codecs inside a WAV (also behind WAVE_FORMAT_EXTENSIBLE) are refused as
+"Compressed WAV (format N)", like a compressed AIFC. Before, μ-law and A-law files came out as
+"Authentic lossless" and the others said their fmt chunk was missing. WAVs whose depth
+`wav_file.dart` does not read (8 or 20 bits...) are decoded through libmpv instead of failing
+("WAV depth 8 is not supported"), and a WAV's length counts whole bytes per sample (20 bits are
+stored in 3, the length was 20 % too long). A WAV or APE sample rate of 10 MHz or more, and an
+Ogg stream with no rate or no channel, are refused as damaged. `service.dart` analyses once more
+the 8-bit WAVs refused before and the compressed WAVs judged before, and a file that fails no
+longer keeps the spectrogram of an earlier analysis. The size limit (900 MB of decoded audio)
+now only applies to audio decoded through libmpv, which goes through a temporary file: a PCM
+WAV is read in place block by block, so its memory does not grow with its length (measured: the
+same peak for 20 s and 50 minutes), and it is no longer refused past 45 minutes at 44.1 kHz. The
+tracks refused that way before are analysed once more (their message, which spoke of memory,
+is not used any more). Checked with WAV files generated for the
+purpose (8, 16, 20, 24 and 32-bit, float 32/64, mono, 6 channels, RF64, μ-law, A-law) through
+the whole pipeline with libmpv, and on the author's 39 real files (same 39 verdicts).
+
 ## Added: likes and playlists for local files
 
 Upstream has the screens (hearts on songs and albums, "Add to playlist", playlist cards and
@@ -540,7 +558,9 @@ this engine (Impeller has no software back end).
   release" ticked, also creates a DRAFT release (the tag is created when the draft is
   published; the run that this tag starts makes no second draft). No secrets, no signing.
   The zip is compressed with Deflate's strongest setting. It builds with Flutter 3.50.2
-  (`FLUTTER_VERSION`), one step ahead of upstream's own workflows.
+  (`FLUTTER_VERSION`), one step ahead of upstream's own workflows. Since 3.2.7 the zip also
+  holds `LICENSE.txt` (the GPL-3.0 text, which the license asks to give with the program;
+  upstream's zip has none).
 - `pubspec.yaml` `dependency_overrides`: `audio_metadata_reader` comes from
   `third_party/audio_metadata_reader` (see its `DANON.md`); `pubspec.lock` records it as a
   path package, and `flutter pub get --enforce-lockfile` accepts it.

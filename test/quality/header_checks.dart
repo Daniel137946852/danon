@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:yesplaymusic/quality/container.dart';
 import 'package:yesplaymusic/quality/verdict.dart';
+import 'package:yesplaymusic/quality/worker.dart';
 
 List<int> _be16(int n) => [n >> 8 & 255, n & 255];
 List<int> _be32(int n) => [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255];
@@ -56,6 +57,28 @@ Uint8List _apeOld({int version = 3950, int flags = 8, int frames = 2, int last =
       ..._le32(48000), ..._le32(44), ..._le32(0), ..._le32(frames), ..._le32(last),
       ...List.filled(200, 0),
     ]);
+
+/// A WAV with [frames] frames of silence. [subformat] makes it WAVE_FORMAT_EXTENSIBLE.
+Uint8List _wav({int tag = 1, int bits = 16, int rate = 44100, int channels = 2, int frames = 44100, int? subformat}) {
+  final bytesPer = (bits + 7) ~/ 8;
+  final data = List.filled(frames * channels * bytesPer, 0);
+  final fmt = [
+    ..._le16(subformat != null ? 0xfffe : tag), ..._le16(channels), ..._le32(rate),
+    ..._le32(rate * channels * bytesPer), ..._le16(channels * bytesPer), ..._le16(bits),
+    if (subformat != null) ...[..._le16(22), ..._le16(bits), ..._le32(3), ..._le16(subformat), ...List.filled(14, 0)],
+  ];
+  final body = [...'WAVE'.codeUnits, ...'fmt '.codeUnits, ..._le32(fmt.length), ...fmt, ...'data'.codeUnits, ..._le32(data.length), ...data];
+  return Uint8List.fromList([...'RIFF'.codeUnits, ..._le32(body.length), ...body]);
+}
+
+/// The first page of an Ogg Vorbis stream (identification header only).
+Uint8List _vorbis({int rate = 44100, int channels = 2}) {
+  final id = [1, ...'vorbis'.codeUnits, ..._le32(0), channels, ..._le32(rate), ..._le32(0), ..._le32(128000), ..._le32(0), 0xb8, 1];
+  return Uint8List.fromList([
+    ...'OggS'.codeUnits, 0, 2, ...List.filled(8, 0), ...List.filled(4, 0), ...List.filled(4, 0), ...List.filled(4, 0),
+    1, id.length, ...id,
+  ]);
+}
 
 Future<List<String>> checkNewHeaders() async {
   final errors = <String>[];
@@ -121,6 +144,66 @@ Future<List<String>> checkNewHeaders() async {
       expect('AIFF $what rate', e.message, 'AIFF COMM block missing');
     } catch (e) {
       errors.add('AIFF $what rate: $e');
+    }
+  }
+
+  // WAV: only PCM and float samples are lossless; μ-law, A-law, ADPCM, MP3... are refused, also
+  // behind WAVE_FORMAT_EXTENSIBLE (they were judged as lossless, or said their header was missing).
+  Future<void> refused(String what, Uint8List bytes, String message) async {
+    try {
+      final got = await probeAudioSource(MemoryByteSource(bytes), name: 'a.wav');
+      errors.add('$what: accepted (${got.codec}, lossless ${got.lossless})');
+    } on UnrecognizedFormat catch (e) {
+      expect(what, e.message, message);
+    } catch (e) {
+      errors.add('$what: $e');
+    }
+  }
+
+  await refused('WAV mu-law', _wav(tag: 7, bits: 8), 'Compressed WAV (format 7)');
+  await refused('WAV A-law', _wav(tag: 6, bits: 8), 'Compressed WAV (format 6)');
+  await refused('WAV IMA ADPCM', _wav(tag: 0x11, bits: 4), 'Compressed WAV (format 17)');
+  await refused('WAV holding MP3', _wav(tag: 0x55, bits: 0), 'Compressed WAV (format 85)');
+  await refused('extensible mu-law', _wav(bits: 8, subformat: 7), 'Compressed WAV (format 7)');
+  await refused('WAV absurd rate', _wav(rate: 0x7fffffff), 'WAV fmt block missing');
+  final pcm = await probe('a.wav', _wav(bits: 24, subformat: 1));
+  expect('extensible PCM', [pcm?.codec, pcm?.lossless, pcm?.bitDepth, pcm?.duration].join(' '), 'PCM true 24 1.0');
+  final p8 = await probe('a.wav', _wav(bits: 8, rate: 22050, frames: 22050 * 2));
+  expect('8-bit WAV', [p8?.codec, p8?.lossless, p8?.bitDepth, p8?.duration].join(' '), 'PCM true 8 2.0');
+  // 20 bits are stored in 3 bytes: the length is not 20 % too long.
+  final p20 = await probe('a.wav', _wav(bits: 20, frames: 44100 * 3));
+  expect('20-bit WAV length', p20?.duration, 3.0);
+  final float = await probe('a.wav', _wav(tag: 3, bits: 32));
+  expect('float WAV', [float?.codec, float?.isFloat].join(' '), 'PCM float true');
+
+  // Which WAVs are read in place (no decoding, no temporary file, whatever their length), and
+  // which are too big to decode through libmpv.
+  TrackInfo info(String container, String codec, int bits, double minutes, {int rate = 44100}) => TrackInfo(
+    container: container, lossless: true, codec: codec, bitDepth: bits, sampleRate: rate, duration: minutes * 60,
+  );
+  expect('16-bit WAV in place', readsInPlace(info('WAV', 'PCM', 16, 3)), true);
+  expect('float 64 WAV in place', readsInPlace(info('WAV', 'PCM float', 64, 3)), true);
+  expect('8-bit WAV decoded', readsInPlace(info('WAV', 'PCM', 8, 3)), false);
+  expect('20-bit WAV decoded', readsInPlace(info('WAV', 'PCM', 20, 3)), false);
+  expect('2-hour WAV analysed', tooBigToDecode(info('WAV', 'PCM', 24, 120, rate: 96000)), false);
+  expect('2-hour FLAC too big', tooBigToDecode(info('FLAC', 'FLAC', 24, 120, rate: 96000)), true);
+  expect('10-minute FLAC analysed', tooBigToDecode(info('FLAC', 'FLAC', 24, 10, rate: 96000)), false);
+
+  // A damaged rate elsewhere is refused too.
+  try {
+    await probeAudioSource(MemoryByteSource(_apeNew(rate: 0x7fffffff)), name: 'a.ape');
+    errors.add('APE absurd rate: accepted');
+  } on UnrecognizedFormat catch (e) {
+    expect('APE absurd rate', e.message, 'APE header damaged');
+  }
+  final ogg = await probe('a.ogg', _vorbis());
+  expect('Vorbis', [ogg?.codec, ogg?.sampleRate, ogg?.channels].join(' '), 'Vorbis 44100 2');
+  for (final (what, bytes) in [('no rate', _vorbis(rate: 0)), ('no channel', _vorbis(channels: 0))]) {
+    try {
+      final got = await probeAudioSource(MemoryByteSource(bytes), name: 'a.ogg');
+      errors.add('Vorbis $what: accepted (${got.sampleRate} Hz, duration ${got.duration})');
+    } on UnrecognizedFormat catch (e) {
+      expect('Vorbis $what', e.message, 'Unreadable Ogg stream');
     }
   }
   return errors;
