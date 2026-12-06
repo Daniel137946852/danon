@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:yesplaymusic/quality/container.dart';
 import 'package:yesplaymusic/quality/verdict.dart';
+import 'package:yesplaymusic/quality/worker.dart';
 
 List<int> _be16(int n) => [n >> 8 & 255, n & 255];
 List<int> _be32(int n) => [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255];
@@ -174,6 +175,19 @@ Future<List<String>> checkNewHeaders() async {
   expect('20-bit WAV length', p20?.duration, 3.0);
   final float = await probe('a.wav', _wav(tag: 3, bits: 32));
   expect('float WAV', [float?.codec, float?.isFloat].join(' '), 'PCM float true');
+
+  // Which WAVs are read in place (no decoding, no temporary file, whatever their length), and
+  // which are too big to decode through libmpv.
+  TrackInfo info(String container, String codec, int bits, double minutes, {int rate = 44100}) => TrackInfo(
+    container: container, lossless: true, codec: codec, bitDepth: bits, sampleRate: rate, duration: minutes * 60,
+  );
+  expect('16-bit WAV in place', readsInPlace(info('WAV', 'PCM', 16, 3)), true);
+  expect('float 64 WAV in place', readsInPlace(info('WAV', 'PCM float', 64, 3)), true);
+  expect('8-bit WAV decoded', readsInPlace(info('WAV', 'PCM', 8, 3)), false);
+  expect('20-bit WAV decoded', readsInPlace(info('WAV', 'PCM', 20, 3)), false);
+  expect('2-hour WAV analysed', tooBigToDecode(info('WAV', 'PCM', 24, 120, rate: 96000)), false);
+  expect('2-hour FLAC too big', tooBigToDecode(info('FLAC', 'FLAC', 24, 120, rate: 96000)), true);
+  expect('10-minute FLAC analysed', tooBigToDecode(info('FLAC', 'FLAC', 24, 10, rate: 96000)), false);
 
   // A damaged rate elsewhere is refused too.
   try {
