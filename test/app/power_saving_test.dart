@@ -86,7 +86,7 @@ void main() {
 
   testWidgets('trying something it pauses says why it waits', (tester) async {
     powerSavingBlocked('check for updates');
-    expect(toast.value, 'Power saving mode is on. Turn it off in Settings > General to check for updates.');
+    expect(toast.value, 'Power saving mode is on: turn it off (Settings > General) to check for updates.');
     await tester.pump(const Duration(seconds: 3));
     expect(toast.value, isNotNull, reason: 'long enough to be read');
     await tester.pump(const Duration(seconds: 2));
