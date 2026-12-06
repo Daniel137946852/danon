@@ -108,6 +108,9 @@ jobs:
           BUILD_DIR="build/windows/x64/runner/${{ inputs.measure && 'Profile' || 'Release' }}"
           test -f "$BUILD_DIR/Danon.exe"
           mkdir -p dist
+          # GPL-3.0 asks for a copy of the license with the program (YesPlayMusic's own zip has
+          # none). The source code is in the release's "Source code" archives.
+          cp LICENSE "$BUILD_DIR/LICENSE.txt"
           NAME="Danon-${{ steps.v.outputs.version }}-windows-x64-${{ inputs.measure && 'measure' || 'portable' }}"
           # Strongest setting of the ordinary zip method (Deflate, which Danon's updater and
           # Windows both read): a smaller download.
