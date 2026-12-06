@@ -29,9 +29,11 @@ const _window = MethodChannel('yesplaymusic/window');
 /// Tells the native side whether closing the window should keep the app running,
 /// plus the localized tray menu labels (Windows). Only sends when something changed.
 String? _sentWindowPrefs;
-void _syncWindowPrefs(bool keepRunning, AppLocalizations l) {
+void _syncWindowPrefs(bool keepRunning, AppLocalizations l, {bool powerSaving = false}) {
   final args = {
     'keepRunning': keepRunning,
+    // FORK CHANGE (Danon): power saving mode gives memory back to Windows sooner (Windows side).
+    'powerSaving': powerSaving,
     'show': l.trayShowWindow,
     'quit': l.trayQuit,
     if (Platform.isWindows) ...{
@@ -223,7 +225,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    _syncWindowPrefs(app.keepRunning, context.l10n);
+    _syncWindowPrefs(app.keepRunning, context.l10n, powerSaving: app.powerSaving);
     final full = app.path.startsWith('/coverflow');
     final underlay = Stack(
       children: [

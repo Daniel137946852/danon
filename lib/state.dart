@@ -34,6 +34,7 @@ import 'music/replay_gain.dart';
 import 'music/scrobble.dart';
 import 'music/source.dart';
 import 'player_state_store.dart';
+import 'power_saving.dart';
 import 'plugin/cache_invalidation.dart';
 import 'plugin/diagnostics.dart';
 import 'plugin/installer.dart';
@@ -5113,6 +5114,36 @@ class AppState extends ChangeNotifier {
     if (current.ref?.source == 'local') {
       _lyricsKey = null;
       unawaited(_loadLyrics(current));
+    }
+    notifyListeners();
+  }
+
+  // FORK CHANGE (Danon): power saving mode, off by default (see power_saving.dart). Kept in
+  // prefs.json, so backups carry it; [PowerSaving] tells the parts it slows down.
+  bool _powerSaving = _loadPowerSaving();
+  static bool _loadPowerSaving() {
+    final on = _prefs()['powerSaving'] == true;
+    PowerSaving.instance.value = on;
+    return on;
+  }
+
+  bool get powerSaving => _powerSaving;
+
+  void setPowerSaving(bool v) {
+    if (_powerSaving == v) return;
+    _powerSaving = v;
+    _savePrefs({'powerSaving': v});
+    PowerSaving.instance.value = v;
+    if (_onlineLyrics) {
+      // Lyrics of local tracks not found while the network was off are looked up again.
+      const lyricsPrefix = 'local/lyrics/';
+      _direct.removeWhere((key, _) => key.startsWith(lyricsPrefix));
+      _directInflight.removeWhere((key, _) => key.startsWith(lyricsPrefix));
+      final current = track;
+      if (!v && current.ref?.source == 'local') {
+        _lyricsKey = null;
+        unawaited(_loadLyrics(current));
+      }
     }
     notifyListeners();
   }
