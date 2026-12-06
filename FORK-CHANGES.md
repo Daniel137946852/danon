@@ -305,6 +305,11 @@ have none (Settings > General > Lyrics > "Search online for missing lyrics").
   cleaned of "(Remastered)", "- Radio Edit", "feat. X"), its artist and its length (within
   3 s) agree with the track. Only synced lyrics are used (plain text is ignored, as upstream
   does for lyrics in tags). Turning the switch off stops lookups and hides what was fetched.
+  Since 3.2.8 the switch is asked before every request: turned off during a lookup, at most the
+  request already sent finishes, what it brings is neither kept nor shown, and a lookup waiting
+  its turn (the next track) does not start. Before, the lookup under way went through its
+  remaining tries (measured against a slow local fake server: 2 more requests after the switch
+  was off).
 - `lib/lyrics/` (new, pure Dart except `service`): `lrclib` (addresses, reading answers,
   choosing), `online_lyrics` (HTTP client, disk cache, finder), `service`.
 - `lib/music/local/local_source.dart`: `lyrics()` asks the hook `LocalSource.onlineLyrics`
