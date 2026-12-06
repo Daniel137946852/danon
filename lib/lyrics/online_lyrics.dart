@@ -184,6 +184,8 @@ class OnlineLyricsFinder {
       final age = _now().millisecondsSinceEpoch - cached.atMs;
       if (age >= 0 && age < negativeTtl.inMilliseconds) return Future.value(null);
     }
+    // Not allowed to ask (power saving mode): what is cached is all there is.
+    if (!_allowed()) return Future.value(null);
     // The same track asked twice at once (the current one and the prefetch) is one lookup.
     // (A block body: `whenComplete` would wait for a Future returned by `remove`, which here
     // is the very future being completed.)
