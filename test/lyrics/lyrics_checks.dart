@@ -425,6 +425,21 @@ Future<List<String>> checkFinder() async {
     on = true;
     fake.handler = (req) => _Fake.json(req, _rec(title: req.uri.queryParameters['track_name'] ?? ''));
     r.expect(await stopper.find(qa) != null, 'turned on again: the track is looked up normally');
+
+    trace('step 14');
+
+    // 14. not allowed from the start (power saving mode): what is on the disk is still given,
+    // nothing is asked, nothing waits in the queue.
+    reset();
+    on = false;
+    final requestsBefore = stopper.requests;
+    r.expect(await stopper.find(qa) != null, 'not allowed: lyrics found before still come from the disk');
+    const qc = LrclibQuery(artist: 'Artist', title: 'Never Asked', album: 'Album', durationSec: 200);
+    final sw2 = Stopwatch()..start();
+    r.expect(await stopper.find(qc) == null, 'not allowed: a track never looked up gives nothing');
+    r.expect(sw2.elapsedMilliseconds < 200, 'not allowed: answered at once (${sw2.elapsedMilliseconds} ms)');
+    r.expect(stopper.requests == requestsBefore && fake.paths.isEmpty, 'not allowed: no request (${fake.paths})');
+    r.expect(stopper.cache.read(qc.key) == null, 'not allowed: nothing is remembered about it');
   } finally {
     await fake.stop();
     tmp.deleteSync(recursive: true);
