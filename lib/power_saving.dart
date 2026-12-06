@@ -31,6 +31,6 @@ class PowerSaving extends ValueNotifier<bool> {
 /// Says that [action] (already in the language of the interface: `tr('check for updates')`)
 /// waits for power saving mode to be off.
 void powerSavingBlocked(String action) => showToast(
-  tr('Power saving mode is on. Turn it off in Settings > General to {0}.', [action]),
+  tr('Power saving mode is on: turn it off (Settings > General) to {0}.', [action]),
   duration: const Duration(seconds: 4),
 );

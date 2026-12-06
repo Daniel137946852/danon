@@ -1871,9 +1871,11 @@ class ToastView extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Container(
                     key: ValueKey(s),
-                    height: 36,
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    // FORK CHANGE (Danon): at least 36 high instead of exactly, with up to two
+                    // lines: a longer sentence (power saving mode) is no longer cut off. A
+                    // one-line toast looks as before (6 + 24 + 6, the text centred).
+                    constraints: const BoxConstraints(minHeight: 36, maxWidth: 560),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
                     decoration: squircle(
                       18,
                       color: const Color(0xFF2E2E33),
@@ -1890,7 +1892,7 @@ class ToastView extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
-                          child: tx(s, 13, w: w700, c: const Color(0xFFF7F7F8)),
+                          child: tx(s, 13, w: w700, c: const Color(0xFFF7F7F8), lines: 2),
                         ),
                       ],
                     ),
